@@ -18,7 +18,7 @@ const JUMP_VEL: float = 5.6
 const SWIM_SPEED: float = 5.2
 const SWIM_FAST_SPEED: float = 8.0
 const GRAVITY: float = 13.5
-const MAX_OXYGEN: float = 150.0
+const MAX_OXYGEN: float = 120.0
 const MOUSE_SENS: float = 0.0024
 const PAD_LOOK_SENS: float = 2.35
 const PAD_DEADZONE: float = 0.14
@@ -449,7 +449,10 @@ func _physics_process(delta: float) -> void:
 		camera.fov = lerpf(camera.fov, 76.0 if sprinting else 70.0, delta * 4.0)
 		spring_arm.spring_length = lerpf(spring_arm.spring_length, 3.85 if sprinting else 3.45, delta * 3.0)
 
-		var drain := 1.48 if sprinting else 1.0
+		# Drain oxygen — hydrostatic pressure compresses gas so deeper dives consume O2 faster!
+		var depth_now := maxf(CaveSDF.WATER_LEVEL - global_position.y, 0.0)
+		var pressure_mul := 1.0 + depth_now * 0.025 # 1.0x surface -> 1.75x at -30m
+		var drain := (1.48 if sprinting else 1.0) * pressure_mul
 		oxygen = maxf(0.0, oxygen - drain * delta)
 		_refill_sfx_done = false
 
@@ -582,10 +585,12 @@ func _physics_process(delta: float) -> void:
 	# Detect claustrophobic tight squeeze corridors via SDF clearance
 	var clearance := -_cave.sdf.evaluate(global_position)
 	var in_squeeze := clearance > 0.0 and clearance < 1.55
+	var pressure_bar := 1.0 + depth * 0.1
 
 	state_changed.emit({
 		"oxygen_pct": o2_pct,
 		"oxygen_sec": oxygen,
+		"pressure_bar": pressure_bar,
 		"in_squeeze": in_squeeze,
 		"depth": depth,
 		"elevation": elevation,

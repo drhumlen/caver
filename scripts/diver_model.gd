@@ -378,9 +378,27 @@ func set_beam_mode(mode: int, submerged: bool) -> void:
 		cm.set_shader_parameter("intensity", 0.20 if submerged else 0.095)
 
 
+static func oxygen_color(pct: float) -> Color:
+	"""Shared oxygen color ramp: Blue -> Green -> Yellow -> Orange -> Red."""
+	var c := clampf(pct, 0.0, 1.0)
+	var col_blue := Color(0.20, 0.62, 1.0)
+	var col_green := Color(0.22, 0.94, 0.50)
+	var col_yellow := Color(1.0, 0.90, 0.18)
+	var col_orange := Color(1.0, 0.50, 0.12)
+	var col_red := Color(1.0, 0.16, 0.18)
+	if c >= 0.72:
+		return col_green.lerp(col_blue, (c - 0.72) / 0.28)
+	elif c >= 0.48:
+		return col_yellow.lerp(col_green, (c - 0.48) / 0.24)
+	elif c >= 0.26:
+		return col_orange.lerp(col_yellow, (c - 0.26) / 0.22)
+	else:
+		return col_red.lerp(col_orange, c / 0.26)
+
+
 func update_oxygen_visual(pct: float) -> void:
 	var c := clampf(pct, 0.0, 1.0)
-	var col := Color(0.22, 1.0, 0.82) if c > 0.35 else (Color(1.0, 0.72, 0.18) if c > 0.18 else Color(1.0, 0.22, 0.22))
+	var col := oxygen_color(c)
 	_o2_bar_mat.albedo_color = col
 	_o2_bar_mat.emission = col
 	_o2_bar_mesh.scale.y = maxf(c, 0.04)

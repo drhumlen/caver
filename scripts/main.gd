@@ -232,6 +232,7 @@ func _process(delta: float) -> void:
 	var depth_norm := clampf(maxf(CaveSDF.WATER_LEVEL - cam_y, 0.0) / 34.0, 0.0, 1.0)
 	_audio.submerged = sub
 	_audio.depth_norm = depth_norm
+	_audio.pressure_bar = 1.0 + maxf(CaveSDF.WATER_LEVEL - cam_y, 0.0) * 0.1
 	_audio.oxygen_pct = _player.oxygen / DiverPlayer.MAX_OXYGEN
 	_audio.in_squeeze = (-_cave.sdf.evaluate(_player.global_position)) < 1.55
 

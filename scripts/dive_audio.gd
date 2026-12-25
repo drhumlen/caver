@@ -12,8 +12,16 @@ var _rng := RandomNumberGenerator.new()
 
 var submerged: bool = false
 var depth_norm: float = 0.0
+var pressure_bar: float = 1.0
 var oxygen_pct: float = 1.0
 var in_squeeze: bool = false
+
+# Smooth audio parameters to avoid clicks/jumps while descending
+var _smooth_depth: float = 0.0
+var _smooth_sub: float = 0.0
+var _drone_phase: float = 0.0
+var _sub_phase: float = 0.0
+var _fifth_phase: float = 0.0
 
 # Low-pass filter state for ambient bed
 var _lp_state: float = 0.0
@@ -139,20 +147,45 @@ func _process(delta: float) -> void:
 		return
 
 	var dt := 1.0 / _sample_rate
-	var cutoff := 0.045 if submerged else 0.085
+	var target_sub := 1.0 if submerged else 0.0
+	var cutoff := 0.036 if submerged else 0.080
 
 	for _f in range(frames):
 		_phase += dt
+		_smooth_depth += (depth_norm - _smooth_depth) * 0.00025
+		_smooth_sub += (target_sub - _smooth_sub) * 0.0006
+
 		var white := _rng.randf_range(-1.0, 1.0)
 		_lp_state += (white - _lp_state) * cutoff
 
-		# Ambient bed: deep cavern resonance / submerged rumble
-		var sample := _lp_state * (0.22 if submerged else 0.09)
-		if submerged:
-			sample += sin(_phase * TAU * (44.0 - depth_norm * 10.0)) * 0.042
-			sample += sin(_phase * TAU * 66.0) * 0.018 * (0.5 + 0.5 * sin(_phase * 0.4))
-		else:
-			sample += sin(_phase * TAU * 56.0) * 0.016
+		# Evolving deep pressure drone / harmonic hum that drops smoothly lower with depth!
+		# Dry air: quiet airy 92 Hz cavern breeze -> Shallow: 66 Hz -> Abyss (-34m): heavy 34 Hz!
+		var base_freq := lerpf(66.0, 34.0, _smooth_depth)
+		var dry_freq := 88.0
+		var drone_f := lerpf(dry_freq, base_freq, _smooth_sub)
+		var breathe := 0.72 + 0.28 * sin(_phase * lerpf(0.28, 0.52, _smooth_depth))
+
+		_drone_phase = fmod(_drone_phase + drone_f * dt, 1.0)
+		_sub_phase = fmod(_sub_phase + (drone_f * 0.5) * dt, 1.0)
+		_fifth_phase = fmod(_fifth_phase + (drone_f * 1.498) * dt, 1.0)
+
+		var d_main := sin(_drone_phase * TAU)
+		var d_sub := sin(_sub_phase * TAU)
+		var d_fifth := sin(_fifth_phase * TAU)
+		var d_det := sin((_drone_phase * 1.014) * TAU)
+
+		# Pressure weight swells dramatically deeper down
+		var sub_gain := lerpf(0.025, 0.16, _smooth_depth) * _smooth_sub
+		var main_gain := lerpf(0.022, 0.11, _smooth_sub) * (0.75 + 0.45 * _smooth_depth)
+		var fifth_gain := lerpf(0.012, 0.045, _smooth_sub) * (1.0 - 0.35 * _smooth_depth)
+
+		var drone := (d_main * 0.72 + d_det * 0.28) * main_gain * breathe
+		drone += d_sub * sub_gain * (0.8 + 0.2 * sin(_phase * 0.21))
+		drone += d_fifth * fifth_gain * (0.6 + 0.4 * cos(_phase * 0.17))
+
+		# Ambient bed: filtered water/air rush + deep pressure hum
+		var rush := _lp_state * lerpf(0.08, 0.22 + 0.12 * _smooth_depth, _smooth_sub)
+		var sample := rush + drone
 
 		# Mix active voices
 		var idx := _voices.size() - 1

@@ -31,10 +31,11 @@ void fragment() {
 			: mix(mid_abs, deep_abs, (depth_norm - 0.5) * 2.0);
 		col *= mix(vec3(1.0), abs_col, submerged * (0.42 + 0.32 * depth_norm));
 
-		// Subtle mask-rim vignette when diving
-		float vig = smoothstep(0.32, 0.88, dist);
-		vec3 vig_col = mix(vec3(0.01, 0.14, 0.20), vec3(0.005, 0.03, 0.09), depth_norm);
-		col = mix(col, vig_col, vig * 0.45 * submerged);
+		// Pressure-tightening mask vignette that closes in subtly as depth climbs!
+		float vig_start = mix(0.36, 0.22, depth_norm);
+		float vig = smoothstep(vig_start, 0.86, dist);
+		vec3 vig_col = mix(vec3(0.008, 0.08, 0.14), vec3(0.002, 0.010, 0.042), depth_norm);
+		col = mix(col, vig_col, vig * (0.42 + 0.36 * depth_norm) * submerged);
 	}
 
 	// Splash droplet sheen flash on crossing waterline
