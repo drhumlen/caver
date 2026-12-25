@@ -19,8 +19,8 @@ const SWIM_SPEED: float = 5.2
 const SWIM_FAST_SPEED: float = 8.0
 const GRAVITY: float = 13.5
 const MAX_OXYGEN: float = 120.0
-const MOUSE_SENS: float = 0.0024
-const PAD_LOOK_SENS: float = 2.35
+const MOUSE_SENS: float = 0.0028
+const PAD_LOOK_SENS: float = 2.85
 const PAD_DEADZONE: float = 0.14
 
 var active: bool = false
@@ -123,13 +123,13 @@ func setup(cave: CaveGenerator, guideline: GuidelineSystem, fx_material: ShaderM
 	add_child(camera_rig)
 
 	spring_arm = SpringArm3D.new()
-	spring_arm.spring_length = 3.55
-	spring_arm.margin = 0.25
+	spring_arm.spring_length = 3.85
+	spring_arm.margin = 0.22
 	var sp := SphereShape3D.new()
-	sp.radius = 0.24
+	sp.radius = 0.22
 	spring_arm.shape = sp
-	# Subtle over-the-right-shoulder framing so headlamp cuts cleanly straight ahead
-	spring_arm.position = Vector3(0.42, 0.14, 0.0)
+	# Gentle right-shoulder offset so orbiting smoothly frames the diver from any angle
+	spring_arm.position = Vector3(0.18, 0.18, 0.0)
 	# Exclude player's own collider
 	spring_arm.add_excluded_object(get_rid())
 	camera_rig.add_child(spring_arm)
@@ -286,7 +286,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_yaw -= event.relative.x * MOUSE_SENS
-		_pitch = clampf(_pitch - event.relative.y * MOUSE_SENS, -1.28, 1.18)
+		_pitch = clampf(_pitch - event.relative.y * MOUSE_SENS, -1.42, 1.35)
 		_apply_rig_rotation()
 
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -448,11 +448,11 @@ func _physics_process(delta: float) -> void:
 		_yaw -= r_stick.x * PAD_LOOK_SENS * delta
 		# Pushing stick UP (r_stick.y < 0) looks DOWN when inverted, UP when normal
 		var y_sign := 1.0 if invert_controller_y else -1.0
-		_pitch = clampf(_pitch + r_stick.y * y_sign * PAD_LOOK_SENS * 0.85 * delta, -1.28, 1.18)
+		_pitch = clampf(_pitch + r_stick.y * y_sign * PAD_LOOK_SENS * 0.9 * delta, -1.42, 1.35)
 
-	# Silky camera rig damping for smooth motion
-	_smooth_yaw = lerp_angle(_smooth_yaw, _yaw, clampf(delta * 16.0, 0.0, 1.0))
-	_smooth_pitch = lerpf(_smooth_pitch, _pitch, clampf(delta * 16.0, 0.0, 1.0))
+	# Silky camera rig damping for smooth orbiting
+	_smooth_yaw = lerp_angle(_smooth_yaw, _yaw, clampf(delta * 18.0, 0.0, 1.0))
+	_smooth_pitch = lerpf(_smooth_pitch, _pitch, clampf(delta * 18.0, 0.0, 1.0))
 	_apply_rig_rotation()
 
 	# Combine Keyboard + PS5 Left Stick movement smoothly
@@ -504,11 +504,12 @@ func _physics_process(delta: float) -> void:
 			elif is_on_wall() and in_vec.length() > 0.25:
 				velocity.y = maxf(velocity.y, 4.6)
 
-		# Smoothly orient our little diver toward camera aim yaw so headlamp illuminates ahead!
-		diver.rotation.y = lerp_angle(diver.rotation.y, _smooth_yaw, clampf(delta * 8.5, 0.0, 1.0))
+		# Free-orbit camera: only turn diver when actually swimming forward/actively moving!
+		if in_vec.length() > 0.12 or want_up or want_down:
+			diver.rotation.y = lerp_angle(diver.rotation.y, _smooth_yaw, clampf(delta * 7.2, 0.0, 1.0))
 
 		camera.fov = lerpf(camera.fov, 76.0 if sprinting else 70.0, delta * 4.0)
-		spring_arm.spring_length = lerpf(spring_arm.spring_length, 3.85 if sprinting else 3.45, delta * 3.0)
+		spring_arm.spring_length = lerpf(spring_arm.spring_length, 4.15 if sprinting else 3.80, delta * 3.0)
 
 		# Drain oxygen — hydrostatic pressure compresses gas so deeper dives consume O2 faster!
 		var depth_now := maxf(CaveSDF.WATER_LEVEL - global_position.y, 0.0)
@@ -587,11 +588,13 @@ func _physics_process(delta: float) -> void:
 		else:
 			velocity.y -= GRAVITY * delta
 
-		# Rotate diver gently toward camera look so headlamp always follows your gaze
-		diver.rotation.y = lerp_angle(diver.rotation.y, _smooth_yaw, clampf(delta * 10.5, 0.0, 1.0))
+		# Free-orbit camera on land: turn diver smoothly toward travel direction when walking!
+		if move_dir.length() > 0.12:
+			var move_yaw := atan2(-move_dir.x, -move_dir.z)
+			diver.rotation.y = lerp_angle(diver.rotation.y, move_yaw, clampf(delta * 9.0, 0.0, 1.0))
 
 		camera.fov = lerpf(camera.fov, 76.0 if sprinting and move_dir.length() > 0.2 else 72.0, delta * 5.0)
-		spring_arm.spring_length = lerpf(spring_arm.spring_length, 3.55, delta * 3.0)
+		spring_arm.spring_length = lerpf(spring_arm.spring_length, 3.85, delta * 3.0)
 		_bubbles.emitting = false
 		_silt.emitting = false
 		ambient_murk = lerpf(ambient_murk, 0.0, clampf(delta * 3.0, 0.0, 1.0))
