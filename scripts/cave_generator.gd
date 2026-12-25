@@ -110,6 +110,7 @@ func build_world(seed_value: int = 1337) -> void:
 	_build_bio_flora(seed_value)
 	_build_underwater_corals(seed_value)
 	_build_amber_vault_deposits(seed_value)
+	_build_underwater_pebbles(seed_value)
 	_build_biome_lights()
 	_build_beacons()
 	_build_ambient_particles()
@@ -489,6 +490,78 @@ func _build_amber_vault_deposits(seed_val: int) -> void:
 		mi.scale = Vector3(sc, sc, sc)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		container.add_child(mi)
+
+
+func _build_underwater_pebbles(seed_val: int) -> void:
+	"""Scattered tiny rounded pebbles & sand stones on submerged cave floors (single MultiMesh draw call!)."""
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val + 3011
+
+	var zones := [
+		{"c": Vector3(0.0, -3.5, 0.0), "r": 10.5, "n": 75},
+		{"c": sdf.to_world(Vector3(-12.0, -7.0, -11.5)), "r": 7.0, "n": 36},
+		{"c": sdf.column_world, "r": 11.5, "n": 65},
+		{"c": sdf.crystal_world + Vector3(0.0, -6.5, 0.0), "r": 9.5, "n": 42},
+		{"c": sdf.bio_world, "r": 11.0, "n": 55},
+		{"c": sdf.vault_world, "r": 8.2, "n": 40},
+		{"c": sdf.survivor_pos, "r": 4.2, "n": 24},
+	]
+
+	var xforms: Array[Transform3D] = []
+	var colors: Array[Color] = []
+	var base_col := theme.silt_tint
+
+	for z in zones:
+		var c: Vector3 = z["c"]
+		var rad: float = z["r"]
+		for _i in range(z["n"]):
+			var p := c + Vector3(rng.randf_range(-rad, rad), rng.randf_range(-1.5, 1.8), rng.randf_range(-rad, rad))
+			if sdf.evaluate(p) >= -0.25:
+				continue
+			var hit := sdf.ray_to_surface(p, Vector3.DOWN, 12.0, 0.3)
+			if not hit["hit"]:
+				continue
+			var hp: Vector3 = hit["pos"]
+			var hn: Vector3 = hit["normal"]
+			if hp.y > CaveSDF.WATER_LEVEL - 0.3 or hn.y < 0.55:
+				continue
+			var sx := rng.randf_range(0.045, 0.145)
+			var sy := sx * rng.randf_range(0.42, 0.72)
+			var sz := sx * rng.randf_range(0.75, 1.25)
+			var basis := Basis.from_euler(Vector3(rng.randf_range(-0.25, 0.25), rng.randf_range(0.0, TAU), rng.randf_range(-0.25, 0.25))).scaled(Vector3(sx, sy, sz))
+			xforms.append(Transform3D(basis, hp + hn * (sy * 0.25)))
+			var v := rng.randf_range(0.68, 1.26)
+			colors.append(Color(clampf(base_col.r * v, 0.05, 0.95), clampf(base_col.g * v, 0.05, 0.95), clampf(base_col.b * v, 0.05, 0.95)))
+
+	if xforms.is_empty():
+		return
+
+	var sphere := SphereMesh.new()
+	sphere.radius = 1.0
+	sphere.height = 2.0
+	sphere.radial_segments = 7
+	sphere.rings = 4
+
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.88
+	mat.metallic = 0.0
+
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = sphere
+	mm.instance_count = xforms.size()
+	for i in range(xforms.size()):
+		mm.set_instance_transform(i, xforms[i])
+		mm.set_instance_color(i, colors[i])
+
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "UnderwaterPebbles"
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
 
 
 func _build_underwater_corals(seed_val: int) -> void:

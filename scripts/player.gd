@@ -48,6 +48,7 @@ var _cave: CaveGenerator
 var _rescue: RescueMission
 var _bubbles: GPUParticles3D
 var _silt: GPUParticles3D
+var _sand_swirl: GPUParticles3D
 var _silt_fog: FogVolume
 var _silt_fog_mat: FogMaterial
 var _marine_snow: GPUParticles3D
@@ -223,6 +224,45 @@ func _setup_particles() -> void:
 	_silt.draw_pass_1 = sq
 	add_child(_silt)
 	_silt.position = Vector3(0.0, -0.62, 0.0)
+
+	# 2a. Swirling tiny tumbling sand grains & micro-pebbles kicked up when swimming near the bottom!
+	_sand_swirl = GPUParticles3D.new()
+	_sand_swirl.name = "SwirlingSandPebbles"
+	_sand_swirl.emitting = false
+	_sand_swirl.amount = 140
+	_sand_swirl.lifetime = 2.6
+	_sand_swirl.local_coords = false
+	var sand_p := ParticleProcessMaterial.new()
+	sand_p.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	sand_p.emission_box_extents = Vector3(1.15, 0.35, 1.15)
+	sand_p.direction = Vector3(0.0, 0.55, 1.0)
+	sand_p.spread = 85.0
+	sand_p.initial_velocity_min = 0.55
+	sand_p.initial_velocity_max = 1.65
+	sand_p.angular_velocity_min = -180.0
+	sand_p.angular_velocity_max = 180.0
+	sand_p.turbulence_enabled = true
+	sand_p.turbulence_noise_strength = 1.35
+	sand_p.turbulence_noise_scale = 2.2
+	sand_p.gravity = Vector3(0.0, -0.65, 0.0)
+	sand_p.damping_min = 0.35
+	sand_p.damping_max = 0.85
+	sand_p.scale_min = 0.45
+	sand_p.scale_max = 1.55
+	_sand_swirl.process_material = sand_p
+	var sand_mesh := SphereMesh.new()
+	sand_mesh.radius = 0.022
+	sand_mesh.height = 0.036
+	sand_mesh.radial_segments = 6
+	sand_mesh.rings = 3
+	var sand_mat := StandardMaterial3D.new()
+	var sc: Color = _cave.theme.silt_tint if (_cave and _cave.theme) else Color(0.42, 0.40, 0.32)
+	sand_mat.albedo_color = Color(clampf(sc.r * 1.15, 0.12, 0.9), clampf(sc.g * 1.12, 0.12, 0.9), clampf(sc.b * 1.10, 0.12, 0.9))
+	sand_mat.roughness = 0.86
+	sand_mesh.material = sand_mat
+	_sand_swirl.draw_pass_1 = sand_mesh
+	add_child(_sand_swirl)
+	_sand_swirl.position = Vector3(0.0, -0.78, 0.25)
 
 	# 2b. Real 3D volumetric provoked silt FogVolume hovering low around the diver
 	var snoise := FastNoiseLite.new()
@@ -561,6 +601,12 @@ func _physics_process(delta: float) -> void:
 			# Calm hovering slowly lets silt settle back down!
 			silt_level = maxf(0.0, silt_level - 0.11 * delta)
 			_silt.emitting = silt_level > 0.35 and spd > 0.6
+
+		# Swirl tiny pebbles & sand grains up from the bottom when swimming close past the floor!
+		if _sand_swirl:
+			_sand_swirl.emitting = floor_dist < 2.8 and spd > 0.65
+			if floor_dist < 2.8:
+				_sand_swirl.global_position = Vector3(global_position.x, global_position.y - floor_dist + 0.14, global_position.z)
 	else:
 		# Dry cavern exploration / walking on ledges
 		var fwd := -cam_basis.z
@@ -603,6 +649,8 @@ func _physics_process(delta: float) -> void:
 		spring_arm.spring_length = lerpf(spring_arm.spring_length, _cam_dist, delta * 6.0)
 		_bubbles.emitting = false
 		_silt.emitting = false
+		if _sand_swirl:
+			_sand_swirl.emitting = false
 		ambient_murk = lerpf(ambient_murk, 0.0, clampf(delta * 3.0, 0.0, 1.0))
 		silt_level = maxf(0.0, silt_level - 0.28 * delta)
 

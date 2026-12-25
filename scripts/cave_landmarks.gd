@@ -1,32 +1,21 @@
 class_name CaveLandmarks
 extends Node3D
-## Eerie, serene, storytelling landmarks & living ambient creatures for Cenote Obscura:
-## - Drifting translucent glowing jellyfish in deep caverns
-## - Shimmering schools of tiny cave fish darting through headlamp beams
-## - Waitomo-style hanging glowworm silk strands on dark ceilings
-## - Colossal ancient fossilized ribcage emerging from the Sunken Column Hall silt
-## - Sunken stone archway with faint glowing carved runes
-## - Deep Abyssal Obelisk pulsing softly in the Bioluminescent Grotto
-## - Forgotten dry-cave camp lantern, crates & spare O2 tanks in Echoing Arch & Breathing Dome
-## - Lost explorer's silent camera rig & blinking amber strobe in the West Siphon
+## Sparse, organic underground landmarks for Cenote Obscura (less is more — zero boxy clutter):
+## - Ancient fossilized ribcage buried in the deep cave silt
+## - Minimal dry-cave camp lantern & spare capsule O2 tank
+## - Waitomo-style dew beads hanging from dark ceilings
+## - Rare solitary translucent jellyfish drifting silently in the abyss
 
 var _time: float = 0.0
 var _jellyfish: Array[Dictionary] = []
-var _fish_schools: Array[Dictionary] = []
-var _strobes: Array[Dictionary] = []
 var _camp_flickers: Array[Dictionary] = []
-var _obelisk_mat: StandardMaterial3D
 
 
 func build_all(sdf: CaveSDF, seed_val: int = 1337) -> void:
-	_build_ancient_archway(sdf)
 	_build_fossil_ribcage(sdf)
-	_build_abyssal_obelisk(sdf)
 	_build_abandoned_camp(sdf)
-	_build_lost_strobe_rig(sdf)
 	_build_glowworms(sdf, seed_val)
 	_build_jellyfish(sdf, seed_val)
-	_build_cave_fish(sdf, seed_val)
 
 
 func _mat(col: Color, rough: float = 0.72, metal: float = 0.0, emit: Color = Color.BLACK, emit_mul: float = 0.0) -> StandardMaterial3D:
@@ -39,69 +28,6 @@ func _mat(col: Color, rough: float = 0.72, metal: float = 0.0, emit: Color = Col
 		m.emission = emit
 		m.emission_energy_multiplier = emit_mul
 	return m
-
-
-func _build_ancient_archway(sdf: CaveSDF) -> void:
-	"""Submerged ancient carved stone gateway framing the entry to Sunken Column Hall."""
-	var base_pos := sdf.to_world(Vector3(-23.2, -13.2, -31.8))
-	var hit := sdf.ray_to_surface(base_pos, Vector3.DOWN, 12.0, 0.25)
-	var floor_y: float = hit["pos"].y if hit["hit"] else -18.5
-	var root := Node3D.new()
-	root.name = "SunkenArchway"
-	root.position = Vector3(base_pos.x, floor_y - 0.3, base_pos.z)
-	root.rotation_degrees = Vector3(0.0, 42.0, 0.0)
-	add_child(root)
-
-	var mat_stone := _mat(Color(0.24, 0.27, 0.29), 0.88, 0.0)
-	var mat_rune := _mat(Color(0.54, 0.88, 0.96), 0.08, 0.94)
-	mat_rune.clearcoat_enabled = true
-	mat_rune.clearcoat = 1.0
-
-	for sx in [-2.6, 2.6]:
-		var pillar := MeshInstance3D.new()
-		var pm := BoxMesh.new()
-		pm.size = Vector3(0.95, 5.8, 0.95)
-		pillar.mesh = pm
-		pillar.material_override = mat_stone
-		pillar.position = Vector3(sx, 2.9, 0.0)
-		root.add_child(pillar)
-
-		var plinth := MeshInstance3D.new()
-		var plm := BoxMesh.new()
-		plm.size = Vector3(1.38, 0.65, 1.38)
-		plinth.mesh = plm
-		plinth.material_override = mat_stone
-		plinth.position = Vector3(sx, 0.32, 0.0)
-		root.add_child(plinth)
-
-		# Faint vertical carved rune strip
-		var rune := MeshInstance3D.new()
-		var rm := BoxMesh.new()
-		rm.size = Vector3(0.08, 2.8, 0.08)
-		rune.mesh = rm
-		rune.material_override = mat_rune
-		rune.position = Vector3(sx, 2.8, 0.48)
-		root.add_child(rune)
-
-	# Heavy cracked lintel spanning overhead
-	var lintel := MeshInstance3D.new()
-	var lm := BoxMesh.new()
-	lm.size = Vector3(6.8, 0.95, 1.25)
-	lintel.mesh = lm
-	lintel.material_override = mat_stone
-	lintel.position = Vector3(0.0, 5.95, 0.0)
-	lintel.rotation_degrees = Vector3(0.0, 0.0, 1.8)
-	root.add_child(lintel)
-
-	var keystone_rune := MeshInstance3D.new()
-	var km := TorusMesh.new()
-	km.inner_radius = 0.24
-	km.outer_radius = 0.32
-	keystone_rune.mesh = km
-	keystone_rune.material_override = mat_rune
-	keystone_rune.position = Vector3(0.0, 5.95, 0.62)
-	keystone_rune.rotation_degrees = Vector3(90.0, 0.0, 0.0)
-	root.add_child(keystone_rune)
 
 
 func _build_fossil_ribcage(sdf: CaveSDF) -> void:
@@ -118,7 +44,6 @@ func _build_fossil_ribcage(sdf: CaveSDF) -> void:
 
 	var mat_bone := _mat(Color(0.68, 0.66, 0.58), 0.78, 0.0)
 
-	# Spine ridge partly buried in silt
 	for s in range(7):
 		var z_off := (float(s) - 3.0) * 1.45
 		var arch_scale := 1.0 - absf(float(s) - 3.0) * 0.14
@@ -133,7 +58,6 @@ func _build_fossil_ribcage(sdf: CaveSDF) -> void:
 		vert.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 		root.add_child(vert)
 
-		# Pair of huge curved ribs arching up and inward
 		for side in [-1.0, 1.0]:
 			var rib := MeshInstance3D.new()
 			var rm := TorusMesh.new()
@@ -149,57 +73,12 @@ func _build_fossil_ribcage(sdf: CaveSDF) -> void:
 			root.add_child(rib)
 
 
-func _build_abyssal_obelisk(sdf: CaveSDF) -> void:
-	"""Monolithic submerged obelisk pulsing softly inside the Bioluminescent Grotto."""
-	var target := sdf.to_world(Vector3(-11.2, -48.5, -52.4))
-	var hit := sdf.ray_to_surface(target, Vector3.DOWN, 14.0, 0.25)
-	var fy: float = hit["pos"].y if hit["hit"] else -54.5
-	var root := Node3D.new()
-	root.name = "AbyssalObelisk"
-	root.position = Vector3(target.x, fy - 0.3, target.z)
-	add_child(root)
-
-	var mat_obs := _mat(Color(0.05, 0.07, 0.10), 0.14, 0.55)
-	mat_obs.clearcoat_enabled = true
-	mat_obs.clearcoat = 1.0
-	_obelisk_mat = _mat(Color(0.42, 0.92, 0.94), 0.05, 0.96)
-	_obelisk_mat.clearcoat_enabled = true
-	_obelisk_mat.clearcoat = 1.0
-
-	var shaft := MeshInstance3D.new()
-	var sm := CylinderMesh.new()
-	sm.top_radius = 0.22
-	sm.bottom_radius = 0.85
-	sm.height = 7.4
-	sm.radial_segments = 4
-	shaft.mesh = sm
-	shaft.material_override = mat_obs
-	shaft.position = Vector3(0.0, 3.7, 0.0)
-	shaft.rotation_degrees = Vector3(0.0, 45.0, 0.0)
-	root.add_child(shaft)
-
-	for h in [1.4, 2.8, 4.2, 5.6]:
-		var band := MeshInstance3D.new()
-		var bm := CylinderMesh.new()
-		var r := lerpf(0.82, 0.25, h / 7.4) + 0.02
-		bm.top_radius = r
-		bm.bottom_radius = r + 0.02
-		bm.height = 0.11
-		bm.radial_segments = 4
-		band.mesh = bm
-		band.material_override = _obelisk_mat
-		band.position = Vector3(0.0, h, 0.0)
-		band.rotation_degrees = Vector3(0.0, 45.0, 0.0)
-		root.add_child(band)
-
-
 func _build_abandoned_camp(sdf: CaveSDF) -> void:
-	"""Forgotten explorer gear & flickering lantern in the Echoing Arch dry gallery."""
+	"""Minimal forgotten dry-cave lantern and spare O2 tank (no boxy crates)."""
 	var spots := [
-		sdf.to_world_dry(Vector3(23.2, 5.5, -4.6)),   # Echoing Arch dry upper gallery
-		sdf.crystal_world + Vector3(-0.6, 5.6, 0.0),  # Crystal Cathedral central dry island!
+		sdf.to_world_dry(Vector3(23.2, 5.5, -4.6)),
+		sdf.crystal_world + Vector3(-0.6, 5.6, 0.0),
 	]
-	var mat_crate := _mat(Color(0.28, 0.20, 0.13), 0.9)
 	var mat_tank := _mat(Color(0.56, 0.24, 0.14), 0.58, 0.35)
 	var mat_lantern := _mat(Color(1.0, 0.68, 0.22), 0.1, 0.0, Color(1.0, 0.58, 0.14), 5.0)
 	var mat_metal := _mat(Color(0.22, 0.24, 0.26), 0.45, 0.78)
@@ -217,17 +96,6 @@ func _build_abandoned_camp(sdf: CaveSDF) -> void:
 		camp.position = p
 		add_child(camp)
 
-		# Weathered wooden expedition crate
-		var crate := MeshInstance3D.new()
-		var cm := BoxMesh.new()
-		cm.size = Vector3(0.75, 0.52, 0.58)
-		crate.mesh = cm
-		crate.material_override = mat_crate
-		crate.position = Vector3(-0.55, 0.26, -0.3)
-		crate.rotation_degrees = Vector3(0.0, 22.0, 0.0)
-		camp.add_child(crate)
-
-		# Leaning rusted spare O2 tank
 		var tank := MeshInstance3D.new()
 		var tm := CapsuleMesh.new()
 		tm.radius = 0.11
@@ -238,7 +106,6 @@ func _build_abandoned_camp(sdf: CaveSDF) -> void:
 		tank.rotation_degrees = Vector3(18.0, 0.0, -24.0)
 		camp.add_child(tank)
 
-		# Flickering expedition lantern
 		var cage := MeshInstance3D.new()
 		var cgm := CylinderMesh.new()
 		cgm.top_radius = 0.11
@@ -251,69 +118,29 @@ func _build_abandoned_camp(sdf: CaveSDF) -> void:
 
 		var bulb := MeshInstance3D.new()
 		var bm := SphereMesh.new()
-		bm.radius = 0.075
-		bm.height = 0.15
+		bm.radius = 0.08
+		bm.height = 0.16
 		bulb.mesh = bm
 		bulb.material_override = mat_lantern
 		bulb.position = Vector3(0.0, 0.22, 0.15)
 		camp.add_child(bulb)
 
 		var l := OmniLight3D.new()
-		l.light_color = Color(1.0, 0.62, 0.22)
+		l.light_color = Color(1.0, 0.64, 0.24)
 		l.light_energy = 1.9
-		l.omni_range = 10.5
-		l.omni_attenuation = 1.45
+		l.omni_range = 10.0
+		l.omni_attenuation = 1.6
 		l.position = Vector3(0.0, 0.52, 0.15)
+		l.shadow_enabled = false
 		camp.add_child(l)
 		_camp_flickers.append({"light": l, "base": 1.9, "phase": float(i) * 3.1})
 
 
-func _build_lost_strobe_rig(sdf: CaveSDF) -> void:
-	"""Eerie silent diver beacon/camera rig left behind in the dark West Siphon."""
-	var spot := sdf.to_world(Vector3(-16.2, -8.5, -14.8))
-	var hit := sdf.ray_to_surface(spot, Vector3.DOWN, 10.0, 0.2)
-	var p: Vector3 = hit["pos"] if hit["hit"] else spot
-	var rig := Node3D.new()
-	rig.name = "LostDiveRig"
-	rig.position = p
-	add_child(rig)
-
-	var mat_dark := _mat(Color(0.16, 0.18, 0.20), 0.45, 0.8)
-	var mat_led := _mat(Color(1.0, 0.24, 0.18), 0.1, 0.0, Color(1.0, 0.18, 0.12), 6.0)
-
-	var body := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.38, 0.22, 0.26)
-	body.mesh = bm
-	body.material_override = mat_dark
-	body.position = Vector3(0.0, 0.24, 0.0)
-	body.rotation_degrees = Vector3(-12.0, 38.0, 14.0)
-	rig.add_child(body)
-
-	var led := MeshInstance3D.new()
-	var lm := SphereMesh.new()
-	lm.radius = 0.045
-	lm.height = 0.09
-	led.mesh = lm
-	led.material_override = mat_led
-	led.position = Vector3(0.08, 0.36, -0.06)
-	rig.add_child(led)
-
-	var l := OmniLight3D.new()
-	l.light_color = Color(1.0, 0.22, 0.16)
-	l.light_energy = 1.6
-	l.omni_range = 7.5
-	l.position = Vector3(0.08, 0.45, -0.06)
-	rig.add_child(l)
-	_strobes.append({"light": l, "mat": mat_led, "phase": 0.4})
-
-
 func _build_glowworms(sdf: CaveSDF, seed_val: int) -> void:
-	"""Waitomo-style tiny shimmering blue-cyan glowworms hanging from dark cave ceilings."""
+	"""Delicate reflective dew beads hanging on silk threads from dark cave ceilings."""
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_val + 1401
 
-	# Sparkling crystalline dew threads & beads (zero self-glow — flash like diamonds in light!)
 	var mat_thread := _mat(Color(0.72, 0.88, 0.96), 0.14, 0.85)
 	var mat_bead := _mat(Color(0.84, 0.96, 1.0), 0.03, 0.96)
 	mat_bead.clearcoat_enabled = true
@@ -326,7 +153,6 @@ func _build_glowworms(sdf: CaveSDF, seed_val: int) -> void:
 	thread_mesh.top_radius = 0.005
 	thread_mesh.bottom_radius = 0.005
 
-	# Rare biome-specific glowworm pocket: Breathing Dome sanctuary + sparse Crystal ceiling
 	var zones := [
 		{"c": sdf.air_bell_world + Vector3(0.0, 1.0, 0.0), "r": 4.8, "n": 18},
 		{"c": sdf.crystal_world + Vector3(0.0, 8.2, 0.0), "r": 8.0, "n": 12},
@@ -365,11 +191,10 @@ func _build_glowworms(sdf: CaveSDF, seed_val: int) -> void:
 
 
 func _build_jellyfish(sdf: CaveSDF, seed_val: int) -> void:
-	"""Hauntingly serene drifting bioluminescent jellyfish pulsing silently through the dark."""
+	"""Rare solitary translucent jellyfish drifting silently through the dark depths."""
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_val + 1607
 
-	# Rare eerie solitary drifters strictly in the deepest Abyssal / Bio-Grotto biome (-49m)
 	var specs := [
 		{"pos": sdf.to_world(Vector3(-13.5, -47.5, -51.5)), "col": Color(0.14, 0.88, 0.78), "sc": 1.15},
 		{"pos": sdf.to_world(Vector3(-2.5, -46.8, -52.6)), "col": Color(0.38, 0.56, 0.96), "sc": 0.92},
@@ -408,7 +233,6 @@ func _build_jellyfish(sdf: CaveSDF, seed_val: int) -> void:
 		bell.material_override = mat_bell
 		root.add_child(bell)
 
-		# Delicate trailing tentacles
 		for t in range(5):
 			var ang := (float(t) / 5.0) * TAU
 			var tent := MeshInstance3D.new()
@@ -430,50 +254,9 @@ func _build_jellyfish(sdf: CaveSDF, seed_val: int) -> void:
 		})
 
 
-func _build_cave_fish(sdf: CaveSDF, seed_val: int) -> void:
-	"""Mirror-silver cave fish that glint like tiny sequins when swept by your headlamp."""
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_val + 1901
-
-	var mat_fish := _mat(Color(0.84, 0.94, 1.0), 0.06, 0.96)
-	mat_fish.clearcoat_enabled = true
-	mat_fish.clearcoat = 1.0
-	var fish_mesh := BoxMesh.new()
-	fish_mesh.size = Vector3(0.055, 0.095, 0.28)
-
-	# Rare silent fish schools (Cenote pool & deep Column Hall only)
-	var school_defs := [
-		{"center": Vector3(0.0, -2.5, -1.5), "r": 3.4, "n": 9, "spd": 0.40},
-		{"center": sdf.column_world, "r": 4.2, "n": 10, "spd": 0.32},
-	]
-	for si in range(school_defs.size()):
-		var sd: Dictionary = school_defs[si]
-		var fish_list: Array[Dictionary] = []
-		for fi in range(sd["n"]):
-			var mi := MeshInstance3D.new()
-			mi.mesh = fish_mesh
-			mi.material_override = mat_fish
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(mi)
-			fish_list.append({
-				"node": mi,
-				"angle": rng.randf_range(0.0, TAU),
-				"r_mul": rng.randf_range(0.65, 1.28),
-				"y_off": rng.randf_range(-0.9, 0.9),
-				"bob_p": rng.randf_range(0.0, TAU),
-			})
-		_fish_schools.append({
-			"center": sd["center"],
-			"r": sd["r"],
-			"spd": sd["spd"],
-			"fish": fish_list,
-		})
-
-
 func _process(delta: float) -> void:
 	_time += delta
 
-	# Pulse drifting jellyfish
 	for jf in _jellyfish:
 		var ph: float = jf["phase"]
 		var spd: float = jf["speed"]
@@ -488,31 +271,8 @@ func _process(delta: float) -> void:
 		var bell: Node3D = jf["bell"]
 		bell.scale = Vector3(1.0 + pulse * 0.14, 1.0 - pulse * 0.18, 1.0 + pulse * 0.14)
 
-	# Orbit serene cave fish schools
-	for sc in _fish_schools:
-		var c: Vector3 = sc["center"]
-		var r: float = sc["r"]
-		var spd: float = sc["spd"]
-		for f in sc["fish"]:
-			f["angle"] += delta * spd
-			var a: float = f["angle"]
-			var rad: float = r * f["r_mul"]
-			var node: Node3D = f["node"]
-			var next_pos := c + Vector3(cos(a) * rad, f["y_off"] + sin(_time * 1.4 + f["bob_p"]) * 0.18, sin(a) * rad)
-			node.look_at_from_position(next_pos, c + Vector3(cos(a + 0.2) * rad, next_pos.y - c.y, sin(a + 0.2) * rad), Vector3.UP)
-
-	# Blink lost dive rig red warning LED silently in the gloom
-	for st in _strobes:
-		var ph: float = st["phase"]
-		var blink := pow(maxf(sin(_time * 2.3 + ph), 0.0), 10.0)
-		(st["light"] as OmniLight3D).light_energy = 0.25 + blink * 2.8
-		(st["mat"] as StandardMaterial3D).emission_energy_multiplier = 0.6 + blink * 7.5
-
-	# Subtle warm lantern flicker at abandoned dry-cave camps
 	for cf in _camp_flickers:
 		var ph: float = cf["phase"]
 		var base: float = cf["base"]
 		var f := 0.88 + 0.12 * sin(_time * 7.3 + ph) * cos(_time * 11.1 + ph * 0.5)
 		(cf["light"] as OmniLight3D).light_energy = base * f
-
-	# Obelisk bands remain purely reflective (no self-emission)
