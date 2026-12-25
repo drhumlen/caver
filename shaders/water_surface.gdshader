@@ -5,9 +5,9 @@ uniform sampler2D water_normal : hint_normal, filter_linear_mipmap, repeat_enabl
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 uniform sampler2D depth_tex : hint_depth_texture, filter_linear_mipmap;
 
-uniform vec3 shallow_color : source_color = vec3(0.08, 0.56, 0.62);
-uniform vec3 deep_color : source_color = vec3(0.015, 0.11, 0.19);
-uniform vec3 sky_window_color : source_color = vec3(0.55, 0.93, 1.0);
+uniform vec3 shallow_color : source_color = vec3(0.015, 0.08, 0.11);
+uniform vec3 deep_color : source_color = vec3(0.002, 0.012, 0.024);
+uniform vec3 sky_window_color : source_color = vec3(0.08, 0.22, 0.30);
 uniform float wave_speed = 0.035;
 uniform float wave_scale = 0.16;
 uniform vec3 cenote_center = vec3(0.0, 0.0, 0.0);
@@ -34,9 +34,9 @@ void fragment() {
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 
-	// Distance to sunlit cenote pool for brightness modulation
+	// Distance to dimly lit cenote pool for brightness modulation
 	float cenote_dist = length(v_world_pos.xz - cenote_center.xz);
-	float sun_factor = 1.0 - smoothstep(4.0, 26.0, cenote_dist);
+	float sun_factor = 1.0 - smoothstep(3.0, 14.0, cenote_dist);
 
 	vec3 cam_pos = CAMERA_POSITION_WORLD;
 	vec3 view_dir = normalize(cam_pos - v_world_pos);
@@ -56,38 +56,38 @@ void fragment() {
 		float absorb = 1.0 - exp(-water_depth * 0.24);
 
 		vec3 tint = mix(shallow_color, deep_color, clamp(absorb, 0.0, 1.0));
-		tint *= mix(0.28, 1.15, sun_factor);
+		tint *= mix(0.08, 0.45, sun_factor);
 
-		// Crisp shoreline shimmer
-		float foam = smoothstep(0.32, 0.0, water_depth) * (0.5 + 0.5 * (n1.x + n2.y));
+		// Subtle shoreline shimmer (responds to glowsticks/light, never self-lit neon!)
+		float foam = smoothstep(0.28, 0.0, water_depth) * (0.5 + 0.5 * (n1.x + n2.y));
 
 		vec3 refracted = mix(bg, tint, clamp(absorb * 0.85 + 0.14, 0.0, 0.94));
-		vec3 refl_sky = mix(vec3(0.05, 0.16, 0.24), vec3(0.55, 0.88, 0.98), sun_factor);
-		vec3 final_col = mix(refracted, refl_sky, fresnel * 0.78);
-		final_col += vec3(0.72, 0.94, 0.98) * foam * (0.18 + 0.35 * sun_factor);
+		vec3 refl_sky = mix(vec3(0.002, 0.006, 0.012), vec3(0.04, 0.12, 0.18), sun_factor);
+		vec3 final_col = mix(refracted, refl_sky, fresnel * 0.72);
+		final_col += vec3(0.18, 0.34, 0.42) * foam * (0.04 + 0.14 * sun_factor);
 
 		ALBEDO = final_col;
-		ROUGHNESS = 0.05;
+		ROUGHNESS = 0.06;
 		SPECULAR = 0.85;
 		METALLIC = 0.08;
-		EMISSION = vec3(0.04, 0.22, 0.28) * sun_factor * 0.35;
-		ALPHA = clamp(0.68 + fresnel * 0.3 + absorb * 0.25, 0.65, 0.97);
+		EMISSION = vec3(0.004, 0.016, 0.024) * sun_factor;
+		ALPHA = clamp(0.66 + fresnel * 0.3 + absorb * 0.25, 0.64, 0.96);
 	} else {
-		// Looking UP from UNDERWATER -> Snell's Window!
-		float critical_cos = 0.66; // ~48.6° critical angle for water->air
+		// Looking UP from UNDERWATER -> eerie moonlit Snell's Window right beneath cenote only!
+		float critical_cos = 0.66;
 		float window = smoothstep(critical_cos - 0.14, critical_cos + 0.12, ndv + (n1.x + n2.y) * 0.04);
-		vec3 window_col = mix(bg * vec3(0.72, 0.98, 1.0), sky_window_color, 0.32 + 0.45 * sun_factor);
-		vec3 tir_col = mix(vec3(0.015, 0.09, 0.14), vec3(0.05, 0.24, 0.32), sun_factor) + bg * 0.18;
-		vec3 final_col = mix(tir_col, window_col, window);
+		vec3 window_col = mix(bg * vec3(0.45, 0.75, 0.85), sky_window_color, 0.22 + 0.38 * sun_factor);
+		vec3 tir_col = mix(vec3(0.001, 0.004, 0.008), vec3(0.008, 0.032, 0.048), sun_factor) + bg * 0.10;
+		vec3 final_col = mix(tir_col, window_col, window * sun_factor);
 
-		// Shimmering rim around Snell's window
-		float rim = exp(-pow((ndv - critical_cos) * 11.0, 2.0)) * (0.55 + 0.45 * sun_factor);
-		final_col += vec3(0.42, 0.96, 1.0) * rim * 0.65;
+		// Faint rim only directly under the cenote opening
+		float rim = exp(-pow((ndv - critical_cos) * 11.0, 2.0)) * sun_factor;
+		final_col += vec3(0.14, 0.42, 0.52) * rim * 0.25;
 
 		ALBEDO = final_col * 0.25;
-		EMISSION = final_col * (0.35 + 0.95 * sun_factor * window + rim * 0.35);
+		EMISSION = final_col * (0.14 * sun_factor * window + rim * 0.10);
 		ROUGHNESS = 0.08;
-		SPECULAR = 0.9;
+		SPECULAR = 0.85;
 		ALPHA = 0.9;
 	}
 }

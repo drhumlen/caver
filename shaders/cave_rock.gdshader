@@ -164,15 +164,15 @@ void fragment() {
 		float c2 = texture(caustics_tex, c_uv2).r;
 		float caust = pow(clamp(c1 * 0.65 + c2 * 0.65, 0.0, 1.0), 1.6);
 
-		// Bright sun-driven caustics under cenote skylight
-		float sun_cone = 1.0 - smoothstep(4.5, 22.0, dist_cenote);
-		float shallow_fade = 1.0 - smoothstep(0.0, 18.0, depth);
-		float up_facing = smoothstep(-0.35, 0.75, wn.y);
-		vec3 caustic_sun = vec3(0.32, 0.92, 1.0) * caust * sun_cone * shallow_fade * up_facing * 1.65;
+		// Ghost-faint moonlit caustics right beneath the cenote skylight only
+		float sun_cone = 1.0 - smoothstep(3.5, 13.0, dist_cenote);
+		float shallow_fade = 1.0 - smoothstep(0.0, 10.0, depth);
+		float up_facing = smoothstep(-0.2, 0.8, wn.y);
+		vec3 caustic_sun = vec3(0.22, 0.65, 0.82) * caust * sun_cone * shallow_fade * up_facing * 0.085;
 
-		// Faint ambient crystal-pool shimmer inside flooded Crystal Cathedral
-		float cry_pool = (1.0 - smoothstep(5.0, 16.0, length(wp.xz - crystal_center.xz))) * (1.0 - smoothstep(0.0, 14.0, depth));
-		vec3 caustic_cry = vec3(0.55, 0.42, 1.0) * caust * cry_pool * up_facing * 0.42;
+		// Whisper-faint shimmer in Crystal Cathedral pool
+		float cry_pool = (1.0 - smoothstep(4.0, 12.0, length(wp.xz - crystal_center.xz))) * (1.0 - smoothstep(0.0, 10.0, depth));
+		vec3 caustic_cry = vec3(0.45, 0.32, 0.85) * caust * cry_pool * up_facing * 0.04;
 
 		emit += caustic_sun + caustic_cry;
 	}
