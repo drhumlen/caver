@@ -225,39 +225,49 @@ func _build_character() -> void:
 	lamp_lens.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	lamp_anchor.add_child(lamp_lens)
 
-	# Headlamp disabled for navigation — only a tiny whisper-soft suit rim keeps our
-	# little diver's silhouette barely visible in the pitch-black abyss.
+	# Powerful dynamic headlamp shining straight out of the diver's forehead!
 	headlamp = SpotLight3D.new()
 	headlamp.light_color = Color(0.96, 0.99, 1.0)
-	headlamp.light_energy = 0.0
-	headlamp.spot_range = 1.0
-	headlamp.visible = false
-	headlamp.shadow_enabled = false
+	headlamp.light_energy = 24.0
+	headlamp.spot_range = 58.0
+	headlamp.spot_angle = 34.0
+	headlamp.spot_angle_attenuation = 1.08
+	headlamp.spot_attenuation = 0.92
+	headlamp.shadow_enabled = true
 	headlamp.position = Vector3(0.0, 0.0, -0.11)
 	lamp_anchor.add_child(headlamp)
 
-	# Very dim personal glow (~2.6m) so the diver & immediate ledge don't vanish completely
+	# Tight personal fill so darkness presses in closely around the diver
 	fill_light = OmniLight3D.new()
-	fill_light.light_color = Color(0.32, 0.62, 0.78)
-	fill_light.light_energy = 0.28
-	fill_light.omni_range = 2.9
-	fill_light.omni_attenuation = 2.1
+	fill_light.light_color = Color(0.42, 0.74, 0.94)
+	fill_light.light_energy = 0.55
+	fill_light.omni_range = 4.6
+	fill_light.omni_attenuation = 1.85
 	fill_light.shadow_enabled = false
-	fill_light.position = Vector3(0.0, 0.14, 0.12)
+	fill_light.position = Vector3(0.0, 0.12, -0.35)
 	lamp_anchor.add_child(fill_light)
 
-	# Keep cone node hidden (glowsticks are the only navigation light!)
+	# Visible soft volumetric beam cone projecting forward from headlamp lens
 	var cone_mat := ShaderMaterial.new()
 	cone_mat.shader = load("res://shaders/beam_cone.gdshader") as Shader
-	cone_mat.set_shader_parameter("intensity", 0.0)
+	cone_mat.set_shader_parameter("cone_color", Vector3(0.76, 0.94, 1.0))
+	cone_mat.set_shader_parameter("intensity", 0.20)
+
 	var cone_mesh := CylinderMesh.new()
-	cone_mesh.height = 0.1
+	cone_mesh.top_radius = 0.075
+	cone_mesh.bottom_radius = 3.9
+	cone_mesh.height = 16.5
+	cone_mesh.radial_segments = 20
+	cone_mesh.cap_top = false
+	cone_mesh.cap_bottom = false
 	beam_cone = MeshInstance3D.new()
 	beam_cone.mesh = cone_mesh
 	beam_cone.material_override = cone_mat
-	beam_cone.visible = false
+	beam_cone.position = Vector3(0.0, 0.0, -8.35)
+	beam_cone.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	beam_cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lamp_anchor.add_child(beam_cone)
-	_lamp_lens_mat.emission_energy_multiplier = 0.15
+	_lamp_lens_mat.emission_energy_multiplier = 9.0
 
 	# === ARMS ===
 	_arm_l = _make_arm(-1.0, mat_suit, mat_suit_trim)
@@ -335,13 +345,37 @@ func _make_leg(side: float, mat_suit: Material, mat_fin: Material, mat_tip: Mate
 	return pivot
 
 
-func set_beam_mode(_mode: int, _submerged: bool) -> void:
-	# Navigation relies exclusively on dropped/thrown glowsticks!
-	headlamp.visible = false
-	beam_cone.visible = false
-	fill_light.light_energy = 0.28
-	fill_light.omni_range = 2.9
-	_lamp_lens_mat.emission_energy_multiplier = 0.15
+func set_beam_mode(mode: int, submerged: bool) -> void:
+	match mode:
+		0: # Off
+			headlamp.visible = false
+			beam_cone.visible = false
+			fill_light.light_energy = 0.22
+			fill_light.omni_range = 2.6
+			_lamp_lens_mat.emission_energy_multiplier = 0.2
+		1: # High-power focused spot beam
+			headlamp.visible = true
+			headlamp.spot_angle = 34.0
+			headlamp.spot_range = 58.0
+			headlamp.light_energy = 24.0
+			beam_cone.visible = true
+			beam_cone.scale = Vector3(1.0, 1.0, 1.0)
+			fill_light.light_energy = 0.55
+			fill_light.omni_range = 4.6
+			_lamp_lens_mat.emission_energy_multiplier = 9.0
+		2: # High-power wide flood beam
+			headlamp.visible = true
+			headlamp.spot_angle = 58.0
+			headlamp.spot_range = 38.0
+			headlamp.light_energy = 16.0
+			beam_cone.visible = true
+			beam_cone.scale = Vector3(1.62, 0.78, 1.62)
+			fill_light.light_energy = 0.95
+			fill_light.omni_range = 6.2
+			_lamp_lens_mat.emission_energy_multiplier = 7.0
+	if beam_cone.visible:
+		var cm := beam_cone.material_override as ShaderMaterial
+		cm.set_shader_parameter("intensity", 0.20 if submerged else 0.095)
 
 
 func update_oxygen_visual(pct: float) -> void:

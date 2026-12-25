@@ -28,7 +28,7 @@ var is_submerged: bool = false
 var oxygen: float = MAX_OXYGEN
 var glowsticks_left: int = 40
 var max_depth_reached: float = 0.0
-var beam_mode: int = 0 # Glowsticks are the sole navigation light!
+var beam_mode: int = 1 # 0=Off, 1=Spot (enabled by default), 2=Flood
 var active_glow_color_idx: int = 0
 var invert_controller_y: bool = true
 
@@ -287,15 +287,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _toggle_light() -> void:
-	# Headlamp disabled in pitch-dark mode; flash a subtle hint sound only
-	beam_mode = 0
-	diver.set_beam_mode(0, is_submerged)
+	beam_mode = 0 if beam_mode > 0 else 1
+	diver.set_beam_mode(beam_mode, is_submerged)
 	tool_event.emit("light")
 
 
 func _cycle_beam() -> void:
-	beam_mode = 0
-	diver.set_beam_mode(0, is_submerged)
+	beam_mode = (beam_mode + 1) % 3
+	diver.set_beam_mode(beam_mode, is_submerged)
 	tool_event.emit("light")
 
 
