@@ -141,17 +141,17 @@ func _process(delta: float) -> void:
 		if _breath_timer <= 0.0:
 			_breath_timer = lerpf(4.8, 2.1, stress)
 			var br_gain := lerpf(0.032, 0.10, stress)
-			_voices.append({"type": "inhale", "t": 0.0, "dur": lerpf(1.15, 0.72, stress), "gain": br_gain, "freq": lerpf(360.0, 520.0, stress), "wet": 0.45})
-			_voices.append({"type": "exhale", "t": -lerpf(1.30, 0.82, stress), "dur": lerpf(1.25, 0.78, stress), "gain": br_gain * 0.9, "freq": lerpf(160.0, 240.0, stress), "wet": 0.65})
-			# Soft exhale bubble burst paired with the breath!
+			_voices.append({"type": "inhale", "t": 0.0, "dur": lerpf(1.15, 0.72, stress), "gain": br_gain, "freq": lerpf(360.0, 520.0, stress), "wet": 0.08})
+			_voices.append({"type": "exhale", "t": -lerpf(1.30, 0.82, stress), "dur": lerpf(1.25, 0.78, stress), "gain": br_gain * 0.9, "freq": lerpf(160.0, 240.0, stress), "wet": 0.10})
+			# Soft dry exhale bubble burst paired with the breath (zero echo clutter!)
 			for bi in range(3):
 				_voices.append({
 					"type": "bubble",
 					"t": -lerpf(1.32, 0.84, stress) - float(bi) * _rng.randf_range(0.07, 0.15),
 					"dur": _rng.randf_range(0.10, 0.20),
-					"gain": _rng.randf_range(0.08, 0.14),
+					"gain": _rng.randf_range(0.06, 0.11),
 					"freq": _rng.randf_range(240.0, 480.0),
-					"wet": 0.90,
+					"wet": 0.0,
 				})
 
 		# Muffled heartbeat when low on O2 or inside tight claustrophobic squeezes
@@ -163,23 +163,23 @@ func _process(delta: float) -> void:
 			if _heartbeat_timer <= 0.0:
 				_heartbeat_timer = lerpf(1.15, 0.48, hb_intensity)
 				var hb_gain := lerpf(0.20, 0.48, hb_intensity)
-				_voices.append({"type": "heartbeat", "t": 0.0, "dur": 0.24, "gain": hb_gain, "freq": 54.0, "wet": 0.55})
-				_voices.append({"type": "heartbeat", "t": -0.22, "dur": 0.20, "gain": hb_gain * 0.76, "freq": 45.0, "wet": 0.55})
+				_voices.append({"type": "heartbeat", "t": 0.0, "dur": 0.24, "gain": hb_gain, "freq": 54.0, "wet": 0.12})
+				_voices.append({"type": "heartbeat", "t": -0.22, "dur": 0.20, "gain": hb_gain * 0.76, "freq": 45.0, "wet": 0.12})
 
-	# Nice clear ambient bubble clusters underwater & echoing water drips in dry cave
+	# Nice clean dry bubble clusters underwater & subtly echoing water drips in dry cave
 	if submerged:
 		_bubble_timer -= delta
 		if _bubble_timer <= 0.0:
-			_bubble_timer = _rng.randf_range(1.8, 3.6)
-			var cnt := _rng.randi_range(3, 6)
+			_bubble_timer = _rng.randf_range(2.2, 4.2)
+			var cnt := _rng.randi_range(2, 4)
 			for i in range(cnt):
 				_voices.append({
 					"type": "bubble",
-					"t": -float(i) * _rng.randf_range(0.05, 0.16),
-					"dur": _rng.randf_range(0.09, 0.20),
-					"gain": _rng.randf_range(0.09, 0.17),
-					"freq": _rng.randf_range(210.0, 520.0),
-					"wet": 0.95,
+					"t": -float(i) * _rng.randf_range(0.06, 0.17),
+					"dur": _rng.randf_range(0.09, 0.19),
+					"gain": _rng.randf_range(0.07, 0.13),
+					"freq": _rng.randf_range(210.0, 500.0),
+					"wet": 0.0,
 				})
 	else:
 		_drip_timer -= delta
@@ -300,7 +300,7 @@ func _process(delta: float) -> void:
 		# Whisper-quiet silky ambience (no foreground brushing/static!)
 		var ambience := _lp_state2 * lerpf(0.014, 0.026 + 0.018 * _smooth_depth, _smooth_sub)
 		var dry := ambience + music
-		var wet_send := music * (0.28 + 0.24 * _smooth_depth)
+		var wet_send := music * (0.12 + 0.12 * _smooth_depth)
 
 		# Mix active one-shot voices
 		var idx := _voices.size() - 1
@@ -378,10 +378,10 @@ func _process(delta: float) -> void:
 				wet_send += vs * wsend
 			idx -= 1
 
-		# Stereo cross-fed damped cavern echo (subtle outside -> deep cathedral echo in abyss!)
-		var fb := lerpf(0.32, 0.58, _smooth_depth) * lerpf(0.85, 1.0, _smooth_sub)
-		var damp := lerpf(0.28, 0.14, _smooth_depth) # warmer/darker echoes deeper down!
-		var wet_mix := lerpf(0.26, 0.56, _smooth_depth) * lerpf(0.80, 1.0, _smooth_sub)
+		# Very subtle damped cavern echo (never muddy or overwhelming!)
+		var fb := lerpf(0.18, 0.34, _smooth_depth) * lerpf(0.85, 1.0, _smooth_sub)
+		var damp := lerpf(0.26, 0.14, _smooth_depth)
+		var wet_mix := lerpf(0.10, 0.24, _smooth_depth) * lerpf(0.80, 1.0, _smooth_sub)
 
 		var dl := _echo_l[_echo_idx_l]
 		var dr := _echo_r[_echo_idx_r]
