@@ -3,6 +3,8 @@ extends Node3D
 ## Sets up Forward+ Environment, volumetric fog, cenote sunlight, cave generation,
 ## diving player, post-FX underwater overlay, procedural audio, and HUD.
 
+@export var cave_seed: int = 1337
+
 var _world_env: WorldEnvironment
 var _env: Environment
 var _sun: DirectionalLight3D
@@ -19,7 +21,38 @@ var _preview_time: float = 0.0
 var _preview_cam_base: Vector3 = Vector3(0.0, 3.2, 8.8)
 
 
+func _resolve_seed() -> int:
+	# Allow passing seed via CLI:
+	#   godot --path . -- --seed=4242
+	#   godot --path . -- --seed 4242
+	#   godot --path . -- --seed=random
+	var args := PackedStringArray()
+	args.append_array(OS.get_cmdline_user_args())
+	args.append_array(OS.get_cmdline_args())
+	for i in range(args.size()):
+		var a := args[i]
+		var val := ""
+		if a.begins_with("--seed="):
+			val = a.substr(7)
+		elif a == "--seed" and i + 1 < args.size():
+			val = args[i + 1]
+		else:
+			continue
+		val = val.strip_edges().to_lower()
+		if val == "random" or val == "rand":
+			var rng := RandomNumberGenerator.new()
+			rng.randomize()
+			return int(rng.randi() & 0x7fffffff)
+		if val.is_valid_int():
+			return val.to_int()
+		# Allow arbitrary string seeds (hashed deterministically to positive int)
+		return absi(val.hash())
+	return cave_seed
+
+
 func _ready() -> void:
+	cave_seed = _resolve_seed()
+	print("Cenote Obscura seed: %d" % cave_seed)
 	_setup_environment()
 	_setup_sunlight()
 
@@ -27,7 +60,7 @@ func _ready() -> void:
 	_cave = CaveGenerator.new()
 	_cave.name = "CaveGenerator"
 	add_child(_cave)
-	_cave.build_world(1337)
+	_cave.build_world(cave_seed)
 	_cave.beacon_activated.connect(_on_beacon_activated)
 
 	# Safety guideline reel
@@ -72,6 +105,7 @@ func _ready() -> void:
 	add_child(hud_layer)
 	_hud = DiveHUD.new()
 	hud_layer.add_child(_hud)
+	_hud.set_seed_label(cave_seed)
 	_hud.start_requested.connect(_start_game)
 	_hud.resume_requested.connect(_resume_game)
 	_hud.set_mode(false, false)

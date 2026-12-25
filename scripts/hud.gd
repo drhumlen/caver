@@ -36,6 +36,8 @@ var _toast_color: Color = Color(0.55, 0.96, 1.0)
 var _title_panel: Control
 var _hud_layer: Control
 var _pause_panel: Control
+var _seed_label: Label
+var _pause_seed_label: Label
 var _font: Font
 
 
@@ -60,6 +62,13 @@ func set_mode(playing: bool, paused: bool) -> void:
 	_pause_panel.visible = paused
 	if playing:
 		_hud_layer.queue_redraw()
+
+
+func set_seed_label(seed_val: int) -> void:
+	if _seed_label:
+		_seed_label.text = "SEED %d   •   OVERRIDE WITH  -- --seed=<NUM | WORD | random>" % seed_val
+	if _pause_seed_label:
+		_pause_seed_label.text = "SEED %d" % seed_val
 
 
 func update_state(info: Dictionary) -> void:
@@ -161,6 +170,13 @@ func _build_title_overlay() -> void:
 	controls.add_theme_color_override("font_color", Color(0.76, 0.90, 0.94, 0.84))
 	vbox.add_child(controls)
 
+	_seed_label = Label.new()
+	_seed_label.text = "SEED 1337"
+	_seed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_seed_label.add_theme_font_size_override("font_size", 11)
+	_seed_label.add_theme_color_override("font_color", Color(0.45, 0.82, 0.92, 0.68))
+	vbox.add_child(_seed_label)
+
 
 func _build_pause_overlay() -> void:
 	_pause_panel = Control.new()
@@ -189,6 +205,13 @@ func _build_pause_overlay() -> void:
 	title.add_theme_font_size_override("font_size", 32)
 	title.add_theme_color_override("font_color", Color(0.84, 0.97, 1.0))
 	vbox.add_child(title)
+
+	_pause_seed_label = Label.new()
+	_pause_seed_label.text = "SEED 1337"
+	_pause_seed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pause_seed_label.add_theme_font_size_override("font_size", 11)
+	_pause_seed_label.add_theme_color_override("font_color", Color(0.45, 0.86, 0.94, 0.72))
+	vbox.add_child(_pause_seed_label)
 
 	var help := Label.new()
 	help.text = "KB: WASD • SPACE/C • SHIFT • F/R Lamp • G Glowstick • Q/X Line • V Sonar • E Beacon\nPS5: L-Stick • R-Stick (Y-Inv) • L1/R1/L2/R2/✕/○ Depth • L3 Boost\n△ Headlamp • → Mode • □ Glowstick • ← Color • ↓ Piton • R3 Sonar • ↑ Beacon\n[I] Toggle Controller Y-Invert  •  [H] Mini-Controls"
