@@ -8,20 +8,21 @@ extends RefCounted
 
 const WATER_LEVEL: float = 0.0
 
-# World bounding box (meters)
-const BOUNDS_MIN := Vector3(-46.0, -42.0, -68.0)
-const BOUNDS_MAX := Vector3(52.0, 22.0, 22.0)
+# World bounding box (meters) — includes outside clearing (+Z, +Y) & -52m deep abyss!
+const BOUNDS_MIN := Vector3(-46.0, -64.0, -70.0)
+const BOUNDS_MAX := Vector3(52.0, 28.0, 38.0)
 
 # Biome center points (shared with shaders/cave_rock.gdshader)
 const CENOTE_CENTER := Vector3(0.0, 2.0, 0.0)
-const BIO_CENTER := Vector3(-8.0, -30.0, -50.0)
+const BIO_CENTER := Vector3(-8.0, -49.5, -50.0)
 const CRYSTAL_CENTER := Vector3(24.0, -2.0, -32.0)
 const VAULT_CENTER := Vector3(37.0, -15.0, -11.0)
 const COLUMN_HALL_CENTER := Vector3(-28.0, -13.0, -35.0)
 const AIR_BELL_CENTER := Vector3(-8.0, 2.5, -22.0)
 
-# Spawn point on the sunlit dry limestone ledge overlooking the cenote pool
-const SPAWN_POS := Vector3(0.0, 2.4, 9.2)
+# Spawn point OUTSIDE in the night-twilight karst clearing facing the cave entrance!
+const SPAWN_POS := Vector3(0.0, 11.4, 28.0)
+const EXIT_POS := Vector3(0.0, 11.2, 27.5)
 
 # Primitive carving records (negative space)
 # Each Dict: {type, a, b, ra, rb, radii, k, min, max}
@@ -135,6 +136,25 @@ func _add_solid_ellipsoid(center: Vector3, radii: Vector3, smooth_k: float = 1.6
 
 
 func _build_layout() -> void:
+	# === 0. OUTSIDE KARST CLEARING & DESCENDING CAVE ENTRANCE ===
+	# Open-sky rocky basin outside the cave mouth (goal: rescue diver & return OUTSIDE!)
+	_add_chamber(Vector3(0.0, 19.5, 28.0), Vector3(14.0, 12.5, 11.5), 3.6)
+	# Break clearing cleanly straight out through the sky roof
+	_add_tunnel(Vector3(0.0, 15.0, 28.0), Vector3(0.0, 34.0, 28.0), 13.5, 15.0, 3.0)
+	# Solid gentle outside ground shelf around Y=9.8 so spawn is open & flat
+	_add_solid_ellipsoid(Vector3(0.0, 7.2, 28.5), Vector3(15.5, 3.0, 12.0), 1.8)
+	# Dramatic wide rocky cave opening descending smoothly down to the Cenote ledge!
+	_add_chain(
+		[
+			Vector3(0.0, 12.8, 22.0),
+			Vector3(0.0, 10.6, 18.2),
+			Vector3(0.0, 7.8, 14.5),
+			Vector3(0.0, 4.8, 11.2),
+		],
+		[5.2, 4.4, 4.2, 4.8],
+		2.5
+	)
+
 	# === 1. CENOTE ENTRANCE BASIN & OPEN SKYLIGHT ===
 	# Open turquoise lagoon + dramatic sunlit chimney straight up to sky
 	_add_chamber(Vector3(0.0, -1.0, 0.0), Vector3(11.5, 6.8, 11.0), 3.6)
@@ -274,14 +294,14 @@ func _build_layout() -> void:
 		[2.3, 1.76, 1.74, 2.3],
 		1.45
 	)
-	# Branch G: "Deep Abyssal Pocket" — eerie silent dead-end off the Bio Grotto
+	# Branch G: "Deep Abyssal Pocket" — deepest chamber (-52m!) housing the trapped diver
 	_add_chain(
 		[
-			Vector3(-18.2, -31.0, -52.5),
-			Vector3(-23.0, -32.2, -58.5),
-			Vector3(-27.8, -32.5, -60.2),
+			Vector3(-18.2, -50.2, -52.5),
+			Vector3(-23.0, -51.2, -58.5),
+			Vector3(-27.8, -51.6, -60.2),
 		],
-		[2.3, 1.82, 2.9],
+		[2.3, 1.86, 3.1],
 		1.5
 	)
 
@@ -296,46 +316,45 @@ func _build_layout() -> void:
 	# Side alcove housing Beacon #1
 	_add_chamber(Vector3(-36.5, -12.5, -35.0), Vector3(5.2, 4.4, 5.2), 2.2)
 
-	# === 6. ABYSSAL CHIMNEY ===
-	# Vertical flooded drop shaft plunging from Column Hall down to the deep Bioluminescent Grotto
+	# === 6. ABYSSAL CHIMNEY (deep vertical plunge down to -49m!) ===
 	_add_chain(
 		[
 			Vector3(-28.0, -16.5, -41.5),
-			Vector3(-28.4, -22.5, -45.2),
-			Vector3(-25.8, -29.0, -47.8),
+			Vector3(-28.4, -27.5, -45.2),
+			Vector3(-26.8, -39.0, -47.8),
+			Vector3(-25.8, -48.5, -48.5),
 		],
-		[4.0, 3.4, 4.2],
-		2.4
+		[4.0, 3.3, 3.4, 4.2],
+		2.5
 	)
 
-	# === 7. BIOLUMINESCENT GROTTO ===
-	# Winding deep-water sanctuary glowing with fungal clusters and mineral veins
+	# === 7. BIOLUMINESCENT GROTTO (-49m deep abyssal sanctuary!) ===
 	_add_chain(
 		[
-			Vector3(-25.8, -29.5, -47.8),
-			Vector3(-18.2, -31.0, -52.5),
-			Vector3(-8.0, -30.6, -53.2),
-			Vector3(3.8, -30.2, -51.8),
-			Vector3(14.5, -28.0, -45.8),
+			Vector3(-25.8, -49.0, -48.5),
+			Vector3(-18.2, -50.2, -52.5),
+			Vector3(-8.0, -49.8, -53.2),
+			Vector3(3.8, -49.2, -51.8),
+			Vector3(14.5, -46.5, -45.8),
 		],
 		[4.4, 4.2, 6.2, 5.4, 4.2],
 		2.8
 	)
-	_add_chamber(Vector3(-8.0, -29.2, -51.5), Vector3(11.0, 6.8, 9.2), 3.4)
-	_add_chamber(Vector3(5.0, -29.0, -50.8), Vector3(7.4, 5.8, 6.8), 2.8)
-	# Small central rock arch/pillar in bio grotto for dramatic depth silhouette
-	_add_pillar(Vector3(-6.5, -37.0, -52.0), Vector3(-5.8, -21.5, -51.2), 1.5, 1.5)
+	_add_chamber(Vector3(-8.0, -48.6, -51.5), Vector3(11.0, 6.8, 9.2), 3.4)
+	_add_chamber(Vector3(5.0, -48.4, -50.8), Vector3(7.4, 5.8, 6.8), 2.8)
+	# Central dark rock pillar in bio grotto for dramatic depth silhouette
+	_add_pillar(Vector3(-6.5, -56.5, -52.0), Vector3(-5.8, -40.5, -51.2), 1.5, 1.5)
 
-	# === 8. DEEP RISE -> CRYSTAL CATHEDRAL ===
-	# Steep thrilling ascent rising out of the abyss straight into the amethyst pool
+	# === 8. DEEP RISE -> CRYSTAL CATHEDRAL (-46.5m -> -6.5m!) ===
 	_add_chain(
 		[
-			Vector3(14.5, -28.0, -45.8),
-			Vector3(20.0, -21.2, -41.5),
-			Vector3(22.8, -13.5, -37.2),
+			Vector3(14.5, -46.5, -45.8),
+			Vector3(18.5, -36.0, -43.0),
+			Vector3(21.2, -24.5, -39.8),
+			Vector3(22.8, -14.0, -37.2),
 			Vector3(24.0, -6.5, -34.2),
 		],
-		[3.9, 3.4, 3.6, 4.8],
+		[3.9, 3.3, 3.4, 3.6, 4.8],
 		2.4
 	)
 
@@ -399,7 +418,7 @@ func _build_layout() -> void:
 		},
 		{
 			"name": "Abyssal Bio-Node",
-			"pos": Vector3(-1.5, -31.8, -51.8),
+			"pos": Vector3(-1.5, -50.2, -51.8),
 			"color": Color(0.18, 1.0, 0.72),
 		},
 		{
@@ -411,13 +430,15 @@ func _build_layout() -> void:
 
 	# === NAMED ZONES (for HUD dive computer display) ===
 	zones = [
-		{"name": "CENOTE ENTRANCE", "pos": Vector3(0.0, 2.0, 0.0), "radius": 16.0},
+		{"name": "OUTSIDE CLEARING", "pos": Vector3(0.0, 12.0, 28.0), "radius": 14.0},
+		{"name": "CAVE ENTRANCE", "pos": Vector3(0.0, 8.0, 16.0), "radius": 9.0},
+		{"name": "CENOTE ENTRANCE", "pos": Vector3(0.0, 2.0, 0.0), "radius": 14.5},
 		{"name": "ECHOING ARCH", "pos": Vector3(22.0, 5.2, -6.0), "radius": 13.0},
 		{"name": "BREATHING DOME", "pos": AIR_BELL_CENTER, "radius": 9.5},
 		{"name": "WEST SIPHON", "pos": Vector3(-16.0, -8.5, -15.0), "radius": 10.5},
 		{"name": "SUNKEN COLUMN HALL", "pos": COLUMN_HALL_CENTER, "radius": 15.5},
-		{"name": "ABYSSAL CHIMNEY", "pos": Vector3(-27.0, -22.5, -45.0), "radius": 9.0},
-		{"name": "BIOLUMINESCENT GROTTO", "pos": Vector3(-4.0, -30.0, -51.0), "radius": 20.0},
+		{"name": "ABYSSAL CHIMNEY", "pos": Vector3(-27.0, -32.0, -46.0), "radius": 16.0},
+		{"name": "BIOLUMINESCENT GROTTO", "pos": Vector3(-4.0, -49.5, -51.0), "radius": 22.0},
 		{"name": "CRYSTAL CATHEDRAL", "pos": Vector3(24.0, 0.0, -32.0), "radius": 15.5},
 		{"name": "AMBER VAULT", "pos": VAULT_CENTER, "radius": 12.5},
 	]
@@ -476,9 +497,10 @@ func _eval_carve_sdf(p: Vector3) -> float:
 
 func evaluate(p: Vector3) -> float:
 	"""Evaluate exact cave SDF at world position p (<0 open, >0 solid)."""
-	# Keep outer shell solidly sealed except the cenote skylight opening
+	# Keep outer shell solidly sealed except the cenote skylight & outside clearing!
 	var skylight_dist := Vector2(p.x, p.z + 2.2).length()
-	if p.y > BOUNDS_MAX.y - 2.0 and skylight_dist > 8.5:
+	var outside_dist := Vector2(p.x, p.z - 28.0).length()
+	if p.y > BOUNDS_MAX.y - 2.0 and skylight_dist > 8.5 and outside_dist > 14.5:
 		return 4.0
 
 	# Domain warp for organic meandering karst walls
@@ -523,10 +545,11 @@ func evaluate(p: Vector3) -> float:
 	var strata := sin(p.y * 1.25 + n1 * 1.8) * 0.14
 	var rock_disp := n1 * 0.95 + n2 * 0.36 + strata
 
-	# Keep the spawn ledge and crystal island tops gently flatter for comfortable walking
+	# Keep the outside spawn clearing, cenote ledge & crystal island tops gently flatter
+	var outside_flat := clampf(1.0 - Vector2(p.x, p.z - 28.0).length() / 11.0, 0.0, 1.0)
 	var spawn_flat := clampf(1.0 - Vector2(p.x, p.z - 10.2).length() / 5.5, 0.0, 1.0)
 	var island_flat := clampf(1.0 - Vector2(p.x - 24.0, p.z + 31.8).length() / 4.2, 0.0, 1.0)
-	var flatten := maxf(spawn_flat, island_flat) * 0.72
+	var flatten := maxf(outside_flat, maxf(spawn_flat, island_flat)) * 0.72
 	d += rock_disp * (1.0 - flatten)
 
 	return d

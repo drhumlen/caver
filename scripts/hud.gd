@@ -401,7 +401,7 @@ func _draw_dive_hud() -> void:
 	var m_txt := "FIND MISSING DIVER"
 	if m_phase == 1:
 		m_col = C_MINT
-		m_txt = "ESCORT TO SURFACE  ·  %.0fM" % m_dist
+		m_txt = "RETURN OUTSIDE  ·  %.0fM" % m_dist
 	elif m_phase == 2:
 		m_col = C_MINT
 		m_txt = "RESCUE COMPLETE"
@@ -504,7 +504,7 @@ func _draw_dive_hud() -> void:
 
 	# 7. Sonar ping distance readout (flat line above O2 bar)
 	if _state["sonar_hint"] and not mission.is_empty():
-		var s_txt := "SONAR  ·  MISSING DIVER  %.0fM" % m_dist if m_phase == 0 else "SONAR  ·  SURFACE  %.0fM" % m_dist
+		var s_txt := "SONAR  ·  MISSING DIVER  %.0fM" % m_dist if m_phase == 0 else "SONAR  ·  OUTSIDE EXIT  %.0fM" % m_dist
 		var s_col := C_CORAL if m_phase == 0 else C_MINT
 		var sw := _w(s_txt, 11)
 		_t(Vector2(cx - sw * 0.5, s.y - pad - 48.0), s_txt, 11, s_col)
@@ -531,8 +531,8 @@ func _draw_depth_o_meter(s: Vector2, pad: float, elev: float, depth: float, max_
 	var top_y := 112.0
 	var bot_y := s.y - pad - 48.0
 	var gh := maxf(bot_y - top_y, 160.0)
-	var min_e := -36.0
-	var max_e := 10.0
+	var min_e := -56.0
+	var max_e := 16.0
 
 	# Single razor-thin vertical 1px hairline spine
 	_hud_layer.draw_line(Vector2(track_x, top_y), Vector2(track_x, bot_y), C_FAINT, 1.5)
@@ -542,12 +542,12 @@ func _draw_depth_o_meter(s: Vector2, pad: float, elev: float, depth: float, max_
 	var ct := inverse_lerp(max_e, min_e, clamped_e)
 	var py := top_y + ct * gh
 
-	# Crisp horizontal tick marks every 5m, labels every 10m (skip label if near live readout)
-	var tick := 10
-	while tick >= -35:
+	# Crisp horizontal tick marks every 5m, labels every 15m / key levels
+	var tick := 15
+	while tick >= -55:
 		var t := inverse_lerp(max_e, min_e, float(tick))
 		var ty := top_y + t * gh
-		var major := (tick % 10 == 0)
+		var major := (tick % 10 == 0 or tick == 15)
 		var w := 10.0 if major else 5.0
 		var col := C_CYAN if tick == 0 else (C_MUTED if major else C_FAINT)
 		_hud_layer.draw_line(Vector2(track_x - w, ty), Vector2(track_x, ty), col, 1.5 if tick == 0 else 1.0)

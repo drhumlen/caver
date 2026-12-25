@@ -162,7 +162,7 @@ func _process(delta: float) -> void:
 	if _beat_time >= beat_len:
 		_beat_time -= beat_len
 		_beat_idx = (_beat_idx + 1) % 8
-		var water_root_b := lerpf(82.4, 48.9, depth_norm)
+		var water_root_b := lerpf(78.0, 38.0, depth_norm)
 		var root_b := lerpf(110.0, water_root_b, 1.0 if submerged else 0.0)
 		# Soft downbeat sub-thrum every 2 beats (eerie underwater pulse, never harsh)
 		if submerged and (_beat_idx % 2 == 0):
@@ -210,7 +210,7 @@ func _process(delta: float) -> void:
 
 		# Mysterious deep humming music that transposes steadily LOWER as you descend!
 		# Surface: airy 110 Hz (A2) -> Shallow: 82 Hz (E2) -> Deep abyss: heavy 49 Hz (G1) + 24.5 Hz sub!
-		var water_root := lerpf(82.4, 48.9, _smooth_depth)
+		var water_root := lerpf(78.0, 38.0, _smooth_depth)
 		var root_f := lerpf(110.0, water_root, _smooth_sub)
 		var vib := 1.0 + 0.006 * sin(_phase * TAU * 4.2) * (0.4 + 0.6 * sin(_phase * 0.35))
 		var breathe := 0.68 + 0.32 * sin(_phase * lerpf(0.24, 0.44, _smooth_depth))

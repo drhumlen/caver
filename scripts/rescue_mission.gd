@@ -11,7 +11,7 @@ signal mission_complete(elapsed_sec: float, max_depth: float)
 enum Phase { SEARCH, ESCORT, COMPLETE }
 
 var phase: Phase = Phase.SEARCH
-var survivor_pos: Vector3 = Vector3(-26.8, -32.2, -59.2)
+var survivor_pos: Vector3 = Vector3(-26.8, -51.4, -59.2)
 var elapsed_time: float = 0.0
 
 var _survivor_root: Node3D
@@ -31,13 +31,13 @@ func build_mission(sdf: CaveSDF) -> void:
 
 
 func _build_red_flares(sdf: CaveSDF) -> void:
-	# Strictly ONLY 5 rare red rescue flares leading from the surface entry to the abyss!
+	# Strictly ONLY 5 rare red rescue flares guiding from OUTSIDE cave mouth down to -52m!
 	var flare_targets := [
-		Vector3(-4.2, -2.5, -4.0),    # 1. West Siphon water entry
-		Vector3(-17.8, -9.0, -15.8),  # 2. Mid West Siphon bend
+		Vector3(1.6, 11.4, 19.8),     # 1. Outside cave entrance threshold
+		Vector3(-4.2, -2.5, -4.0),    # 2. West Siphon water entry
 		Vector3(-26.8, -14.2, -31.8), # 3. Sunken Column Hall threshold
-		Vector3(-25.8, -29.8, -47.8), # 4. Bottom of Abyssal Chimney (-30m)
-		Vector3(-22.2, -31.6, -57.2), # 5. Final turn to trapped diver
+		Vector3(-26.8, -39.0, -47.8), # 4. Deep inside Abyssal Chimney (-39m)
+		Vector3(-22.2, -50.8, -57.2), # 5. Final turn to trapped diver (-51m)
 	]
 
 	var mat_body := StandardMaterial3D.new()
@@ -243,14 +243,14 @@ func update_mission(delta: float, active: bool, player_pos: Vector3, player_yaw:
 		else:
 			_tether_mesh.visible = false
 
-		# Check extraction at Cenote Surface!
-		var horiz := Vector2(player_pos.x, player_pos.z).length()
-		if active and player_pos.y >= CaveSDF.WATER_LEVEL - 0.15 and horiz < 15.0:
+		# Check extraction ALL THE WAY BACK OUTSIDE the cave clearing!
+		var horiz := Vector2(player_pos.x, player_pos.z - CaveSDF.EXIT_POS.z).length()
+		if active and player_pos.y >= 8.2 and player_pos.z >= 18.0 and horiz < 16.0:
 			phase = Phase.COMPLETE
 			_tether_mesh.visible = false
 			mission_complete.emit(elapsed_time, max_depth)
 
-	var dist_target := player_pos.distance_to(_survivor_root.global_position) if phase == Phase.SEARCH else player_pos.distance_to(Vector3(0.0, 1.2, 0.0))
+	var dist_target := player_pos.distance_to(_survivor_root.global_position) if phase == Phase.SEARCH else player_pos.distance_to(CaveSDF.EXIT_POS)
 	return {
 		"phase": int(phase),
 		"dist": dist_target,

@@ -432,8 +432,8 @@ func update_headlamp_stress(delta: float, depth_m: float, submerged: bool) -> bo
 		return false
 
 	_flicker_t += delta
-	# Steady above -14m; ramps smoothly up to dramatic failing flickers at -32m+
-	var stress := clampf((depth_m - 14.0) / 18.0, 0.0, 1.0) if submerged else 0.0
+	# Steady above -16m; ramps smoothly up to dramatic failing flickers at -48m+
+	var stress := clampf((depth_m - 16.0) / 32.0, 0.0, 1.0) if submerged else 0.0
 	var base_cone := 0.20 if submerged else 0.095
 
 	if stress <= 0.01:

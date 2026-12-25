@@ -18,7 +18,7 @@ const JUMP_VEL: float = 5.6
 const SWIM_SPEED: float = 5.2
 const SWIM_FAST_SPEED: float = 8.0
 const GRAVITY: float = 13.5
-const MAX_OXYGEN: float = 120.0
+const MAX_OXYGEN: float = 165.0
 const MOUSE_SENS: float = 0.0028
 const PAD_LOOK_SENS: float = 2.85
 const PAD_DEADZONE: float = 0.14
@@ -85,7 +85,7 @@ const MURK_ZONES := [
 	{"pos": Vector3(-2.5, -8.8, 0.8), "r": 6.5, "strength": 0.58},     # Serpent Squeeze
 	{"pos": Vector3(-28.5, -17.5, -35.8), "r": 9.5, "strength": 0.52}, # Column Hall floor silt
 	{"pos": Vector3(31.5, -15.5, -33.8), "r": 7.0, "strength": 0.55},  # Silt Corkscrew
-	{"pos": Vector3(-25.8, -29.8, -47.8), "r": 7.5, "strength": 0.45}, # Abyssal Chimney base
+	{"pos": Vector3(-25.8, -48.2, -48.5), "r": 7.5, "strength": 0.48}, # Abyssal Chimney base (-48m)
 ]
 
 
@@ -519,7 +519,7 @@ func _physics_process(delta: float) -> void:
 
 		# Drain oxygen — hydrostatic pressure compresses gas so deeper dives consume O2 faster!
 		var depth_now := maxf(CaveSDF.WATER_LEVEL - global_position.y, 0.0)
-		var pressure_mul := 1.0 + depth_now * 0.025 # 1.0x surface -> 1.75x at -30m
+		var pressure_mul := 1.0 + depth_now * 0.018 # 1.0x surface -> 1.94x at -52m
 		var drain := (1.48 if sprinting else 1.0) * pressure_mul
 		oxygen = maxf(0.0, oxygen - drain * delta)
 		_refill_sfx_done = false
@@ -675,7 +675,7 @@ func _physics_process(delta: float) -> void:
 		_cur_submerged = lerpf(_cur_submerged, 1.0 if cam_sub else 0.0, clampf(delta * 14.0, 0.0, 1.0))
 		var total_murk := clampf(ambient_murk * 0.65 + silt_level * 0.92, 0.0, 1.0) if cam_sub else 0.0
 		_fx_mat.set_shader_parameter("submerged", _cur_submerged)
-		_fx_mat.set_shader_parameter("depth_norm", clampf(depth / 34.0, 0.0, 1.0))
+		_fx_mat.set_shader_parameter("depth_norm", clampf(depth / 52.0, 0.0, 1.0))
 		_fx_mat.set_shader_parameter("low_o2", low_o2)
 		_fx_mat.set_shader_parameter("splash_flash", _splash_flash)
 		_fx_mat.set_shader_parameter("blackout", _blackout)

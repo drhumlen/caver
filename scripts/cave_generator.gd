@@ -45,7 +45,7 @@ func build_world(seed_value: int = 1337) -> void:
 	cave_material.set_shader_parameter("vault_center", CaveSDF.VAULT_CENTER)
 
 	# 3. Generate organic cave mesh via Smooth Surface Nets
-	var cave_mesh := CaveMesher.build_cave_mesh(sdf, 1.22, 8)
+	var cave_mesh := CaveMesher.build_cave_mesh(sdf, 1.38, 8)
 	var mesh_inst := MeshInstance3D.new()
 	mesh_inst.name = "CaveRockMesh"
 	mesh_inst.mesh = cave_mesh
@@ -189,7 +189,7 @@ func _build_speleothems(seed_val: int) -> void:
 		{"c": Vector3(-28.0, -13.0, -35.0), "r": 11.5, "n": 40, "up": true, "down": true},
 		{"c": Vector3(24.0, 2.0, -32.0), "r": 11.0, "n": 34, "up": true, "down": true},
 		{"c": Vector3(37.0, -15.0, -11.0), "r": 8.5, "n": 32, "up": true, "down": true},
-		{"c": Vector3(-8.0, -29.0, -51.5), "r": 10.5, "n": 30, "up": true, "down": true},
+		{"c": Vector3(-8.0, -49.0, -51.5), "r": 10.5, "n": 30, "up": true, "down": true},
 		{"c": Vector3(-16.0, -8.5, -15.0), "r": 6.5, "n": 18, "up": false, "down": true},
 	]
 
@@ -323,8 +323,8 @@ func _build_bio_flora(seed_val: int) -> void:
 
 	# Strictly rare & isolated inside the deepest Bioluminescent Grotto biome only
 	var origins := [
-		Vector3(-12.0, -30.0, -52.0),
-		Vector3(0.5, -29.8, -51.4),
+		Vector3(-12.0, -49.2, -52.0),
+		Vector3(0.5, -48.8, -51.4),
 	]
 	for o in origins:
 		for _i in range(11):
@@ -412,7 +412,7 @@ func _build_underwater_corals(seed_val: int) -> void:
 
 	# Rare, biome-exclusive reef oases — most of the cave remains stark dark limestone!
 	var coral_zones := [
-		{"c": Vector3(-8.0, -30.0, -51.5), "r": 11.0, "n": 18, "pal": [0, 2, 4]}, # Bioluminescent Grotto only
+		{"c": Vector3(-8.0, -49.2, -51.5), "r": 11.0, "n": 18, "pal": [0, 2, 4]}, # Bioluminescent Grotto (-49m)
 		{"c": Vector3(36.8, -15.8, -11.2), "r": 7.8, "n": 14, "pal": [3, 1]},     # Amber Vault only
 	]
 
@@ -662,8 +662,8 @@ func _build_ground_fog_banks(seed_val: int) -> void:
 		{"pos": Vector3(-2.5, -9.8, 0.8), "size": Vector3(10.0, 2.6, 8.5), "dens": 0.48},    # Serpent Squeeze floor
 		{"pos": Vector3(-28.5, -18.5, -35.8), "size": Vector3(16.0, 3.8, 16.0), "dens": 0.46}, # Column Hall silt bed
 		{"pos": Vector3(31.5, -16.8, -33.8), "size": Vector3(10.5, 3.0, 10.5), "dens": 0.44}, # Silt Corkscrew
-		{"pos": Vector3(-25.8, -31.8, -47.8), "size": Vector3(12.0, 3.2, 12.0), "dens": 0.40}, # Abyssal Chimney base
-		{"pos": Vector3(-10.0, -33.6, -52.2), "size": Vector3(18.0, 3.2, 12.0), "dens": 0.36}, # Bio Grotto low mist
+		{"pos": Vector3(-25.8, -48.2, -48.5), "size": Vector3(12.0, 3.2, 12.0), "dens": 0.40}, # Abyssal Chimney base
+		{"pos": Vector3(-10.0, -52.8, -52.2), "size": Vector3(18.0, 3.2, 12.0), "dens": 0.36}, # Bio Grotto low mist
 	]
 
 	var container := Node3D.new()

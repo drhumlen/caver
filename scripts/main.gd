@@ -94,8 +94,8 @@ func _ready() -> void:
 	_player.tool_event.connect(_on_tool_event)
 	_player.respawned.connect(_on_respawned)
 
-	# Drop a starter cyan glowstick right beside the cenote ledge
-	var starter_gs := Glowstick.create(Vector3(0.9, 1.75, 7.8), Vector3(0.0, 0.0, 0.0), Color(0.14, 1.0, 0.80))
+	# Drop a starter cyan glowstick right beside the player OUTSIDE the cave entrance
+	var starter_gs := Glowstick.create(Vector3(1.1, 10.6, 26.2), Vector3(0.0, 0.0, 0.0), Color(0.14, 1.0, 0.80))
 	add_child(starter_gs)
 
 	# Procedural audio engine
@@ -170,8 +170,8 @@ func _setup_environment() -> void:
 func _setup_sunlight() -> void:
 	_sun = DirectionalLight3D.new()
 	_sun.name = "CenoteSun"
-	_sun.light_color = Color(0.42, 0.56, 0.72)
-	_sun.light_energy = 0.14
+	_sun.light_color = Color(0.50, 0.64, 0.80)
+	_sun.light_energy = 0.28
 	_sun.shadow_enabled = true
 	_sun.directional_shadow_max_distance = 72.0
 	_sun.rotation_degrees = Vector3(-74.0, -24.0, 0.0)
@@ -234,7 +234,7 @@ func _process(delta: float) -> void:
 	# Dynamically shift fog & ambient between serene dry cave air and dark glowing underwater depths
 	var cam_y := _player.camera.global_position.y
 	var sub := cam_y < CaveSDF.WATER_LEVEL
-	var depth_norm := clampf(maxf(CaveSDF.WATER_LEVEL - cam_y, 0.0) / 34.0, 0.0, 1.0)
+	var depth_norm := clampf(maxf(CaveSDF.WATER_LEVEL - cam_y, 0.0) / 52.0, 0.0, 1.0)
 	_audio.submerged = sub
 	_audio.depth_norm = depth_norm
 	_audio.pressure_bar = 1.0 + maxf(CaveSDF.WATER_LEVEL - cam_y, 0.0) * 0.1
@@ -260,12 +260,14 @@ func _process(delta: float) -> void:
 			var cm := _player.diver.beam_cone.material_override as ShaderMaterial
 			cm.set_shader_parameter("intensity", lerpf(0.20, 0.36, murk))
 	else:
-		# Borderline pitch-dark caverns — glowsticks are your sole lifeline
+		# Subtle moonlit outside clearing -> pitch-black cave interior!
+		var near_outside := clampf(1.0 - Vector2(_player.global_position.x, _player.global_position.z - 27.5).length() / 16.0, 0.0, 1.0)
 		var near_cenote := clampf(1.0 - Vector2(_player.global_position.x, _player.global_position.z).length() / 16.0, 0.0, 1.0)
-		target_fog_col = Color(0.0, 0.0, 0.0).lerp(Color(0.003, 0.009, 0.016), near_cenote)
-		target_fog_dens = lerpf(0.034, 0.020, near_cenote)
-		target_vol_dens = lerpf(0.022, 0.028, near_cenote)
-		target_amb = 0.0
+		var open_sky := maxf(near_outside, near_cenote * 0.55)
+		target_fog_col = Color(0.0, 0.0, 0.0).lerp(Color(0.006, 0.014, 0.028), open_sky)
+		target_fog_dens = lerpf(0.034, 0.016, open_sky)
+		target_vol_dens = lerpf(0.022, 0.026, open_sky)
+		target_amb = lerpf(0.0, 0.045, near_outside)
 
 	var k := clampf(delta * 4.5, 0.0, 1.0)
 	_env.fog_light_color = _env.fog_light_color.lerp(target_fog_col, k)
@@ -302,7 +304,7 @@ func _on_beacon_activated(count: int, total: int, beacon_name: String) -> void:
 
 
 func _on_survivor_rescued() -> void:
-	_hud.show_toast("DIVER FOUND! BUDDY-AIR REFILLED  •  ESCORT TO SURFACE", Color(0.28, 1.0, 0.68), 6.0)
+	_hud.show_toast("DIVER FOUND! BUDDY-AIR REFILLED  •  RETURN TO THE OUTSIDE", Color(0.28, 1.0, 0.68), 6.5)
 
 
 func _on_mission_complete(elapsed_sec: float, max_depth: float) -> void:

@@ -151,9 +151,9 @@ func _build_fossil_ribcage(sdf: CaveSDF) -> void:
 
 func _build_abyssal_obelisk(sdf: CaveSDF) -> void:
 	"""Monolithic submerged obelisk pulsing softly inside the Bioluminescent Grotto."""
-	var target := Vector3(-11.2, -29.0, -52.4)
+	var target := Vector3(-11.2, -48.5, -52.4)
 	var hit := sdf.ray_to_surface(target, Vector3.DOWN, 14.0, 0.25)
-	var fy: float = hit["pos"].y if hit["hit"] else -35.2
+	var fy: float = hit["pos"].y if hit["hit"] else -54.5
 	var root := Node3D.new()
 	root.name = "AbyssalObelisk"
 	root.position = Vector3(target.x, fy - 0.3, target.z)
@@ -369,11 +369,11 @@ func _build_jellyfish(seed_val: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_val + 1607
 
-	# Rare eerie solitary drifters strictly in the deepest Abyssal / Bio-Grotto biome
+	# Rare eerie solitary drifters strictly in the deepest Abyssal / Bio-Grotto biome (-49m)
 	var specs := [
-		{"pos": Vector3(-13.5, -28.0, -51.5), "col": Color(0.14, 0.88, 0.78), "sc": 1.15},
-		{"pos": Vector3(-2.5, -27.4, -52.6), "col": Color(0.38, 0.56, 0.96), "sc": 0.92},
-		{"pos": Vector3(-27.2, -24.5, -45.5), "col": Color(0.22, 0.78, 0.92), "sc": 0.85},
+		{"pos": Vector3(-13.5, -47.5, -51.5), "col": Color(0.14, 0.88, 0.78), "sc": 1.15},
+		{"pos": Vector3(-2.5, -46.8, -52.6), "col": Color(0.38, 0.56, 0.96), "sc": 0.92},
+		{"pos": Vector3(-27.2, -37.0, -47.0), "col": Color(0.22, 0.78, 0.92), "sc": 0.85},
 	]
 
 	for i in range(specs.size()):
