@@ -123,7 +123,7 @@ func _build_stranded_diver(sdf: CaveSDF) -> void:
 	# Place the missing diver deep inside the farthest chamber: Deep Abyssal Pocket (-32m)
 	var hit := sdf.ray_to_surface(survivor_pos, Vector3.DOWN, 10.0, 0.2)
 	if hit["hit"]:
-		survivor_pos = hit["pos"] + Vector3(0.0, 0.85, 0.0)
+		survivor_pos = hit["pos"] + Vector3(0.0, 1.05, 0.0)
 
 	_survivor_root = Node3D.new()
 	_survivor_root.name = "MissingDiver"

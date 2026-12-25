@@ -96,24 +96,24 @@ func setup(cave: CaveGenerator, guideline: GuidelineSystem, fx_material: ShaderM
 	_yaw = 0.0
 	_pitch = -0.24
 
-	# Physics capsule matching our compact diver character
+	# Physics capsule matching our tall articulated diver character
 	var col := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.38
-	cap.height = 1.48
+	cap.height = 1.72
 	col.shape = cap
 	add_child(col)
 
-	# Visual 3rd-person diver model (rotates smoothly toward movement/aim)
+	# Visual 3rd-person diver model (boots sit flush at capsule bottom!)
 	diver = DiverModel.new()
 	diver.name = "DiverModel"
-	diver.position = Vector3(0.0, -0.08, 0.0)
+	diver.position = Vector3(0.0, 0.14, 0.0)
 	add_child(diver)
 
 	# Decoupled 3rd-person camera rig orbiting around diver's shoulder/head
 	camera_rig = Node3D.new()
 	camera_rig.name = "CameraRig"
-	camera_rig.position = Vector3(0.0, 0.42, 0.0)
+	camera_rig.position = Vector3(0.0, 0.60, 0.0)
 	add_child(camera_rig)
 
 	spring_arm = SpringArm3D.new()
@@ -145,7 +145,7 @@ func reset_camera_for_play() -> void:
 	_pitch = -0.22
 	_smooth_yaw = 0.0
 	_smooth_pitch = -0.22
-	camera_rig.position = Vector3(0.0, 0.42, 0.0)
+	camera_rig.position = Vector3(0.0, 0.60, 0.0)
 	spring_arm.spring_length = 3.55
 	_apply_rig_rotation()
 
