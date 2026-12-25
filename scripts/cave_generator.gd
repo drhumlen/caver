@@ -23,8 +23,14 @@ func build_world(seed_value: int = 1337) -> void:
 	sdf = CaveSDF.new(seed_value)
 	theme = CaveTheme.from_seed(seed_value)
 	var t0 := Time.get_ticks_msec()
-	print("Cave biome theme: %s (clarity=%.2f, snow=%.2f, shimmer=%.2f/pat%d)" % [
-		theme.display_name, theme.water_clarity, theme.snow_amount, theme.shimmer_strength, theme.shimmer_pattern
+	print("Cave biome: %s | spiral=%s flipX=%.0f yaw=%.0fdeg xz=%.2f depth=%.2f extra=%d" % [
+		theme.display_name,
+		"EAST" if sdf.spiral_sign > 0.0 else "WEST",
+		sdf.flip_x,
+		rad_to_deg(sdf.maze_yaw),
+		sdf.xz_scale,
+		sdf.depth_scale,
+		sdf.extra_branch_count,
 	])
 
 	# 1. Load generated seamless PBR textures
@@ -46,20 +52,14 @@ func build_world(seed_value: int = 1337) -> void:
 	cave_material.set_shader_parameter("caustics_tex", tex_cau)
 	cave_material.set_shader_parameter("water_level", CaveSDF.WATER_LEVEL)
 	cave_material.set_shader_parameter("cenote_center", CaveSDF.CENOTE_CENTER)
-	cave_material.set_shader_parameter("bio_center", CaveSDF.BIO_CENTER)
-	cave_material.set_shader_parameter("crystal_center", CaveSDF.CRYSTAL_CENTER)
-	cave_material.set_shader_parameter("vault_center", CaveSDF.VAULT_CENTER)
+	cave_material.set_shader_parameter("bio_center", sdf.bio_world)
+	cave_material.set_shader_parameter("crystal_center", sdf.crystal_world)
+	cave_material.set_shader_parameter("vault_center", sdf.vault_world)
 	cave_material.set_shader_parameter("rock_tint", theme.rock_tint)
 	cave_material.set_shader_parameter("moss_amount", theme.moss_amount)
 	cave_material.set_shader_parameter("snow_amount", theme.snow_amount)
 	cave_material.set_shader_parameter("ice_amount", theme.ice_amount)
 	cave_material.set_shader_parameter("silt_tint", theme.silt_tint)
-	cave_material.set_shader_parameter("shimmer_strength", theme.shimmer_strength)
-	cave_material.set_shader_parameter("shimmer_pattern", theme.shimmer_pattern)
-	cave_material.set_shader_parameter("shimmer_color_a", theme.shimmer_color_a)
-	cave_material.set_shader_parameter("shimmer_color_b", theme.shimmer_color_b)
-	cave_material.set_shader_parameter("shimmer_scale", theme.shimmer_scale)
-	cave_material.set_shader_parameter("shimmer_seed", theme.shimmer_seed)
 
 	# 3. Generate organic cave mesh via Smooth Surface Nets
 	var cave_mesh := CaveMesher.build_cave_mesh(sdf, 1.38, 8)
@@ -88,14 +88,14 @@ func build_world(seed_value: int = 1337) -> void:
 	water_material.set_shader_parameter("absorb_rate", theme.water_absorb)
 
 	var water_mesh := PlaneMesh.new()
-	water_mesh.size = Vector2(106.0, 96.0)
+	water_mesh.size = Vector2(130.0, 130.0)
 	water_mesh.subdivide_width = 56
 	water_mesh.subdivide_depth = 52
 	var water_inst := MeshInstance3D.new()
 	water_inst.name = "WaterSurface"
 	water_inst.mesh = water_mesh
 	water_inst.material_override = water_material
-	water_inst.position = Vector3(3.0, CaveSDF.WATER_LEVEL, -23.0)
+	water_inst.position = Vector3(0.0, CaveSDF.WATER_LEVEL, -18.0)
 	water_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water_inst)
 
@@ -219,11 +219,11 @@ func _build_icicles(seed_val: int) -> void:
 	add_child(container)
 
 	var zones := [
-		{"c": Vector3(0.0, 13.0, 22.8), "r": 3.0, "n": 18},  # Cave entrance arch curtain!
-		{"c": Vector3(-9.6, 9.6, 18.8), "r": 2.4, "n": 12},  # Spiraling throat ceiling
-		{"c": Vector3(0.0, 5.5, 9.2), "r": 7.0, "n": 22},    # Cenote ledge ceiling
-		{"c": Vector3(22.0, 5.8, -5.0), "r": 7.5, "n": 22},  # Echoing Arch ceiling
-		{"c": Vector3(-8.0, 3.2, -22.0), "r": 5.2, "n": 16}, # Breathing Dome ceiling
+		{"c": sdf.entrance_mouth, "r": 3.0, "n": 18},                  # Cave entrance arch curtain!
+		{"c": sdf.entrance_mid + Vector3(0.0, 2.4, 0.0), "r": 2.4, "n": 12}, # Spiraling throat ceiling
+		{"c": Vector3(0.0, 5.5, 9.2), "r": 7.0, "n": 22},              # Cenote ledge ceiling
+		{"c": sdf.to_world_dry(Vector3(22.0, 5.8, -5.0)), "r": 7.5, "n": 22}, # Echoing Arch ceiling
+		{"c": sdf.air_bell_world + Vector3(0.0, 1.0, 0.0), "r": 5.2, "n": 16}, # Breathing Dome ceiling
 	]
 	for z in zones:
 		var c: Vector3 = z["c"]
@@ -300,13 +300,13 @@ func _build_speleothems(seed_val: int) -> void:
 
 	var anchor_zones := [
 		{"c": Vector3(0.0, 4.0, 9.0), "r": 7.5, "n": 18, "up": true, "down": true},
-		{"c": Vector3(22.0, 5.2, -5.0), "r": 8.5, "n": 34, "up": true, "down": true},
-		{"c": Vector3(-8.0, 2.2, -22.0), "r": 5.8, "n": 24, "up": true, "down": true},
-		{"c": Vector3(-28.0, -13.0, -35.0), "r": 11.5, "n": 40, "up": true, "down": true},
-		{"c": Vector3(24.0, 2.0, -32.0), "r": 11.0, "n": 34, "up": true, "down": true},
-		{"c": Vector3(37.0, -15.0, -11.0), "r": 8.5, "n": 32, "up": true, "down": true},
-		{"c": Vector3(-8.0, -49.0, -51.5), "r": 10.5, "n": 30, "up": true, "down": true},
-		{"c": Vector3(-16.0, -8.5, -15.0), "r": 6.5, "n": 18, "up": false, "down": true},
+		{"c": sdf.to_world_dry(Vector3(22.0, 5.2, -5.0)), "r": 8.5, "n": 34, "up": true, "down": true},
+		{"c": sdf.air_bell_world, "r": 5.8, "n": 24, "up": true, "down": true},
+		{"c": sdf.column_world, "r": 11.5, "n": 40, "up": true, "down": true},
+		{"c": sdf.crystal_world + Vector3(0.0, 4.0, 0.0), "r": 11.0, "n": 34, "up": true, "down": true},
+		{"c": sdf.vault_world, "r": 8.5, "n": 32, "up": true, "down": true},
+		{"c": sdf.bio_world, "r": 10.5, "n": 30, "up": true, "down": true},
+		{"c": sdf.to_world(Vector3(-16.0, -8.5, -15.0)), "r": 6.5, "n": 18, "up": false, "down": true},
 	]
 
 	var container := Node3D.new()
@@ -384,7 +384,7 @@ func _build_crystals(crystal_nrm: Texture2D, seed_val: int) -> void:
 	add_child(container)
 
 	# Rich formations filling the Crystal Cathedral walls, rim, and center island
-	var center := Vector3(24.0, 0.5, -32.0)
+	var center := sdf.crystal_world + Vector3(0.0, 2.5, 0.0)
 	for i in range(44):
 		var dir := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.65, 0.65), rng.randf_range(-1.0, 1.0)).normalized()
 		var hit := sdf.ray_to_surface(center, dir, 16.0, 0.35)
@@ -401,7 +401,7 @@ func _build_crystals(crystal_nrm: Texture2D, seed_val: int) -> void:
 		container.add_child(mi)
 
 	# Signature hero spire on the central Crystal Island!
-	var island_hit := sdf.ray_to_surface(Vector3(24.0, 4.0, -31.8), Vector3.DOWN, 8.0, 0.2)
+	var island_hit := sdf.ray_to_surface(sdf.crystal_world + Vector3(0.0, 6.0, 0.0), Vector3.DOWN, 8.0, 0.2)
 	if island_hit["hit"]:
 		var hero := MeshInstance3D.new()
 		hero.mesh = PropMeshes.make_crystal_cluster(7, 1.55, seed_val + 999)
@@ -439,8 +439,8 @@ func _build_bio_flora(seed_val: int) -> void:
 
 	# Strictly rare & isolated inside the deepest Bioluminescent Grotto biome only
 	var origins := [
-		Vector3(-12.0, -49.2, -52.0),
-		Vector3(0.5, -48.8, -51.4),
+		sdf.to_world(Vector3(-12.0, -49.2, -52.0)),
+		sdf.to_world(Vector3(0.5, -48.8, -51.4)),
 	]
 	for o in origins:
 		for _i in range(11):
@@ -477,7 +477,7 @@ func _build_amber_vault_deposits(seed_val: int) -> void:
 
 	for _i in range(22):
 		var dir := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.7, 0.6), rng.randf_range(-1.0, 1.0)).normalized()
-		var hit := sdf.ray_to_surface(CaveSDF.VAULT_CENTER, dir, 12.0, 0.35)
+		var hit := sdf.ray_to_surface(sdf.vault_world, dir, 12.0, 0.35)
 		if not hit["hit"]:
 			continue
 		var mi := MeshInstance3D.new()
@@ -528,8 +528,8 @@ func _build_underwater_corals(seed_val: int) -> void:
 
 	# Rare, biome-exclusive reef oases — most of the cave remains stark dark limestone!
 	var coral_zones := [
-		{"c": Vector3(-8.0, -49.2, -51.5), "r": 11.0, "n": 18, "pal": [0, 2, 4]}, # Bioluminescent Grotto (-49m)
-		{"c": Vector3(36.8, -15.8, -11.2), "r": 7.8, "n": 14, "pal": [3, 1]},     # Amber Vault only
+		{"c": sdf.bio_world, "r": 11.0, "n": 18, "pal": [0, 2, 4]},
+		{"c": sdf.vault_world, "r": 7.8, "n": 14, "pal": [3, 1]},
 	]
 
 	# Corals are purely light-reactive (zero self-glow OmniLight3D)
@@ -774,12 +774,12 @@ func _build_ground_fog_banks(seed_val: int) -> void:
 	ntex.seamless = true
 
 	var bank_defs := [
-		{"pos": Vector3(-16.5, -10.8, -14.8), "size": Vector3(11.0, 3.2, 11.0), "dens": 0.42}, # West Siphon floor
-		{"pos": Vector3(-2.5, -9.8, 0.8), "size": Vector3(10.0, 2.6, 8.5), "dens": 0.48},    # Serpent Squeeze floor
-		{"pos": Vector3(-28.5, -18.5, -35.8), "size": Vector3(16.0, 3.8, 16.0), "dens": 0.46}, # Column Hall silt bed
-		{"pos": Vector3(31.5, -16.8, -33.8), "size": Vector3(10.5, 3.0, 10.5), "dens": 0.44}, # Silt Corkscrew
-		{"pos": Vector3(-25.8, -48.2, -48.5), "size": Vector3(12.0, 3.2, 12.0), "dens": 0.40}, # Abyssal Chimney base
-		{"pos": Vector3(-10.0, -52.8, -52.2), "size": Vector3(18.0, 3.2, 12.0), "dens": 0.36}, # Bio Grotto low mist
+		{"pos": sdf.to_world(Vector3(-16.5, -10.8, -14.8)), "size": Vector3(11.0, 3.2, 11.0), "dens": 0.42},
+		{"pos": sdf.to_world(Vector3(-2.5, -9.8, 0.8)), "size": Vector3(10.0, 2.6, 8.5), "dens": 0.48},
+		{"pos": sdf.to_world(Vector3(-28.5, -18.5, -35.8)), "size": Vector3(16.0, 3.8, 16.0), "dens": 0.46},
+		{"pos": sdf.to_world(Vector3(31.5, -16.8, -33.8)), "size": Vector3(10.5, 3.0, 10.5), "dens": 0.44},
+		{"pos": sdf.to_world(Vector3(-25.8, -48.2, -48.5)), "size": Vector3(12.0, 3.2, 12.0), "dens": 0.40},
+		{"pos": sdf.bio_world + Vector3(0.0, -3.5, 0.0), "size": Vector3(18.0, 3.2, 12.0), "dens": 0.36},
 	]
 
 	var container := Node3D.new()
@@ -813,10 +813,10 @@ func _build_cave_fireflies(seed_val: int) -> void:
 
 	var spots := [
 		{"c": Vector3(0.0, 12.6, 26.2), "r": 6.5, "n": 6},  # Outside clearing under auroras
-		{"c": Vector3(-9.8, 7.2, 16.0), "r": 2.0, "n": 3},  # Spiraling entrance slope
+		{"c": sdf.entrance_mid, "r": 2.0, "n": 3},          # Spiraling entrance slope
 		{"c": Vector3(0.0, 3.2, 8.8), "r": 4.2, "n": 3},    # Cenote dry alcove
-		{"c": Vector3(22.0, 5.5, -5.0), "r": 5.8, "n": 4},  # Echoing Arch dry gallery
-		{"c": Vector3(24.0, 3.8, -31.8), "r": 6.5, "n": 4}, # Crystal Cathedral air dome
+		{"c": sdf.to_world_dry(Vector3(22.0, 5.5, -5.0)), "r": 5.8, "n": 4}, # Echoing Arch dry gallery
+		{"c": sdf.crystal_world + Vector3(0.0, 5.8, 0.0), "r": 6.5, "n": 4}, # Crystal Cathedral air dome
 	]
 
 	var container := Node3D.new()

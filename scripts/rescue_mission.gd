@@ -30,13 +30,13 @@ func build_mission(sdf: CaveSDF) -> void:
 
 
 func _build_red_flares(sdf: CaveSDF) -> void:
-	# Strictly ONLY 5 rare red rescue flares guiding from OUTSIDE cave mouth down to -52m!
-	var flare_targets := [
-		Vector3(-0.6, 11.4, 21.8),    # 1. Outside cave entrance spiral threshold
-		Vector3(-4.2, -2.5, -4.0),    # 2. West Siphon water entry
-		Vector3(-26.8, -14.2, -31.8), # 3. Sunken Column Hall threshold
-		Vector3(-26.8, -39.0, -47.8), # 4. Deep inside Abyssal Chimney (-39m)
-		Vector3(-22.2, -50.8, -57.2), # 5. Final turn to trapped diver (-51m)
+	# Strictly ONLY 5 rare red rescue flares guiding from OUTSIDE cave mouth down to the abyss!
+	var flare_targets: Array[Vector3] = sdf.flare_positions if sdf.flare_positions.size() > 0 else [
+		Vector3(-0.6, 11.4, 21.8),
+		Vector3(-4.2, -2.5, -4.0),
+		Vector3(-26.8, -14.2, -31.8),
+		Vector3(-26.8, -39.0, -47.8),
+		Vector3(-22.2, -50.8, -57.2),
 	]
 
 	var mat_body := StandardMaterial3D.new()
@@ -119,7 +119,8 @@ func _build_red_flares(sdf: CaveSDF) -> void:
 
 
 func _build_stranded_diver(sdf: CaveSDF) -> void:
-	# Place the missing diver deep inside the farthest chamber: Deep Abyssal Pocket (-32m)
+	# Place the missing diver deep inside the seed's Deep Abyssal Pocket
+	survivor_pos = sdf.survivor_pos
 	var hit := sdf.ray_to_surface(survivor_pos, Vector3.DOWN, 10.0, 0.2)
 	if hit["hit"]:
 		survivor_pos = hit["pos"] + Vector3(0.0, 1.05, 0.0)

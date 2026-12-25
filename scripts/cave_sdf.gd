@@ -8,9 +8,9 @@ extends RefCounted
 
 const WATER_LEVEL: float = 0.0
 
-# World bounding box (meters) — includes outside clearing (+Z, +Y) & -52m deep abyss!
-const BOUNDS_MIN := Vector3(-46.0, -64.0, -70.0)
-const BOUNDS_MAX := Vector3(52.0, 28.0, 38.0)
+# World bounding box (meters) — wide enough for rotated/mirrored/scaled procedural seeds!
+const BOUNDS_MIN := Vector3(-62.0, -74.0, -78.0)
+const BOUNDS_MAX := Vector3(62.0, 28.0, 42.0)
 
 # Biome center points (shared with shaders/cave_rock.gdshader)
 const CENOTE_CENTER := Vector3(0.0, 2.0, 0.0)
@@ -23,6 +23,30 @@ const AIR_BELL_CENTER := Vector3(-8.0, 2.5, -22.0)
 # Spawn point OUTSIDE in the night-twilight karst clearing facing the cave entrance!
 const SPAWN_POS := Vector3(0.0, 11.4, 28.0)
 const EXIT_POS := Vector3(0.0, 11.2, 27.5)
+
+# Per-seed layout variation parameters
+var seed_value: int = 1337
+var flip_x: float = 1.0
+var spiral_sign: float = -1.0
+var maze_yaw: float = 0.0
+var xz_scale: float = 1.0
+var depth_scale: float = 1.0
+var _layout_rng: RandomNumberGenerator
+var _cos_yaw: float = 1.0
+var _sin_yaw: float = 0.0
+
+# Transformed world-space biome centers & mission anchors for this seed
+var bio_world: Vector3 = BIO_CENTER
+var crystal_world: Vector3 = CRYSTAL_CENTER
+var vault_world: Vector3 = VAULT_CENTER
+var column_world: Vector3 = COLUMN_HALL_CENTER
+var air_bell_world: Vector3 = AIR_BELL_CENTER
+var entrance_mid: Vector3 = Vector3(-9.8, 7.2, 16.0)
+var entrance_mouth: Vector3 = Vector3(0.0, 13.0, 22.8)
+var entrance_flare: Vector3 = Vector3(-0.6, 11.4, 21.8)
+var survivor_pos: Vector3 = Vector3(-26.8, -51.4, -59.2)
+var flare_positions: Array[Vector3] = []
+var extra_branch_count: int = 0
 
 # Primitive carving records (negative space)
 # Each Dict: {type, a, b, ra, rb, radii, k, min, max}
@@ -40,9 +64,20 @@ var beacon_positions: Array[Dictionary] = []
 var zones: Array[Dictionary] = []
 
 
-func _init(seed_value: int = 1337) -> void:
+func _init(sv: int = 1337) -> void:
+	seed_value = sv
+	_layout_rng = RandomNumberGenerator.new()
+	_layout_rng.seed = ((sv * 1664525 + 1013904223) ^ (sv << 3)) & 0x7fffffff
+	flip_x = -1.0 if (_layout_rng.randi() % 2 == 0) else 1.0
+	spiral_sign = -1.0 if (_layout_rng.randi() % 2 == 0) else 1.0
+	maze_yaw = _layout_rng.randf_range(-0.62, 0.62)
+	xz_scale = _layout_rng.randf_range(0.86, 1.14)
+	depth_scale = _layout_rng.randf_range(0.76, 1.18)
+	_cos_yaw = cos(maze_yaw)
+	_sin_yaw = sin(maze_yaw)
+
 	_noise_macro = FastNoiseLite.new()
-	_noise_macro.seed = seed_value
+	_noise_macro.seed = sv
 	_noise_macro.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_noise_macro.frequency = 0.075
 	_noise_macro.fractal_octaves = 3
@@ -50,19 +85,73 @@ func _init(seed_value: int = 1337) -> void:
 	_noise_macro.fractal_gain = 0.48
 
 	_noise_med = FastNoiseLite.new()
-	_noise_med.seed = seed_value + 79
+	_noise_med.seed = sv + 79
 	_noise_med.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_noise_med.frequency = 0.19
 	_noise_med.fractal_octaves = 2
 	_noise_med.fractal_gain = 0.5
 
 	_noise_warp = FastNoiseLite.new()
-	_noise_warp.seed = seed_value + 313
+	_noise_warp.seed = sv + 313
 	_noise_warp.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_noise_warp.frequency = 0.055
 	_noise_warp.fractal_octaves = 2
 
 	_build_layout()
+
+
+func to_world(p: Vector3) -> Vector3:
+	"""Transform a canonical underground cave coordinate by this seed's flip, yaw, XZ scale, and depth scale."""
+	var px := p.x * flip_x * xz_scale
+	var pz := p.z * xz_scale
+	var rx := px * _cos_yaw - pz * _sin_yaw
+	var rz := px * _sin_yaw + pz * _cos_yaw
+	var ry := p.y
+	if p.y < -1.0:
+		ry = -1.0 + (p.y + 1.0) * depth_scale
+	return Vector3(rx, ry, rz)
+
+
+func to_world_dry(p: Vector3) -> Vector3:
+	"""Mirror dry upper cave points opposite the spiral entrance so dry passages never collide."""
+	return Vector3(p.x * (-spiral_sign), p.y, p.z)
+
+
+func _jitter_pt(p: Vector3, amp_xz: float = 0.9, amp_y: float = 0.35) -> Vector3:
+	return p + Vector3(
+		_layout_rng.randf_range(-amp_xz, amp_xz),
+		_layout_rng.randf_range(-amp_y, amp_y),
+		_layout_rng.randf_range(-amp_xz, amp_xz)
+	)
+
+
+func _add_chamber_w(center: Vector3, radii: Vector3, smooth_k: float = 3.2) -> void:
+	var c := to_world(center)
+	var rs := Vector3(radii.x * xz_scale, radii.y * (depth_scale if center.y < -4.0 else 1.0), radii.z * xz_scale)
+	_add_chamber(c, rs, smooth_k)
+
+
+func _add_tunnel_w(a: Vector3, b: Vector3, ra: float, rb: float, smooth_k: float = 2.4) -> void:
+	_add_tunnel(to_world(a), to_world(b), ra, rb, smooth_k)
+
+
+func _add_chain_w(points: Array, radii: Array, smooth_k: float = 2.2, jitter_interior: float = 0.85) -> void:
+	var wpts: Array = []
+	var wrads: Array = []
+	for i in range(points.size()):
+		var p: Vector3 = points[i]
+		if jitter_interior > 0.0 and i > 0 and i < points.size() - 1:
+			p = _jitter_pt(p, jitter_interior, jitter_interior * 0.35)
+		wpts.append(to_world(p))
+		var r: float = float(radii[i])
+		if i > 0 and i < radii.size() - 1:
+			r *= _layout_rng.randf_range(0.90, 1.14)
+		wrads.append(maxf(r, 1.65))
+	_add_chain(wpts, wrads, smooth_k)
+
+
+func _add_pillar_w(a: Vector3, b: Vector3, radius: float, smooth_k: float = 1.6) -> void:
+	_add_pillar(to_world(a), to_world(b), radius * _layout_rng.randf_range(0.85, 1.18), smooth_k)
 
 
 func _add_chamber(center: Vector3, radii: Vector3, smooth_k: float = 3.2) -> void:
@@ -143,72 +232,78 @@ func _build_layout() -> void:
 	_add_tunnel(Vector3(0.0, 15.0, 33.5), Vector3(0.0, 36.0, 34.5), 12.2, 16.0, 3.0)
 	# Solid gentle outside ground shelf around Y=10.2 meeting the tunnel lip seamlessly (zero drop!)
 	_add_solid_ellipsoid(Vector3(0.0, 7.6, 29.8), Vector3(18.5, 2.8, 10.5), 1.4)
-	# Tight, claustrophobic, steepish spiraling slope descending continuously to the Cenote ledge!
+
+	# Tight, claustrophobic, steepish spiraling slope — direction & tightness vary per seed!
+	var s := spiral_sign
+	var sw := _layout_rng.randf_range(0.88, 1.16)
+	var sr := _layout_rng.randf_range(0.92, 1.12)
 	_add_chain(
 		[
 			Vector3(0.0, 12.6, 23.0),
-			Vector3(-2.6, 11.5, 21.4),
-			Vector3(-6.2, 10.3, 20.6),
-			Vector3(-9.6, 8.9, 19.0),
-			Vector3(-11.2, 7.4, 16.0),
-			Vector3(-9.8, 5.9, 12.8),
-			Vector3(-6.8, 4.7, 10.6),
-			Vector3(-3.6, 3.8, 10.4),
+			Vector3(2.6 * s * sw, 11.5, 21.4),
+			Vector3(6.2 * s * sw, 10.3, 20.6),
+			Vector3(9.6 * s * sw, 8.9, 19.0),
+			Vector3(11.2 * s * sw, 7.4, 16.0),
+			Vector3(9.8 * s * sw, 5.9, 12.8),
+			Vector3(6.8 * s * sw, 4.7, 10.6),
+			Vector3(3.6 * s * sw, 3.8, 10.4),
 		],
-		[2.55, 2.25, 2.15, 2.15, 2.15, 2.20, 2.30, 2.45],
+		[2.55 * sr, 2.25 * sr, 2.15 * sr, 2.15 * sr, 2.15 * sr, 2.20 * sr, 2.30 * sr, 2.45 * sr],
 		1.35
 	)
+	entrance_mouth = Vector3(0.0, 13.0, 22.8)
+	entrance_mid = Vector3(9.8 * s * sw, 7.2, 16.0)
+	entrance_flare = Vector3(0.8 * s, 11.4, 21.8)
 
 	# === 1. CENOTE ENTRANCE BASIN & OPEN SKYLIGHT ===
-	# Open turquoise lagoon + dramatic sunlit chimney straight up to sky
 	_add_chamber(Vector3(0.0, -1.0, 0.0), Vector3(11.5, 6.8, 11.0), 3.6)
-	# Vertical skylight opening breaking out through the roof at Y=22
 	_add_tunnel(Vector3(0.0, 1.5, -1.0), Vector3(0.0, 26.0, -2.5), 8.2, 6.2, 3.0)
-	# Dry sunlit entry cavern alcove on the south side (kept compact so spiral stays rock-walled!)
 	_add_chamber(Vector3(0.0, 4.2, 10.2), Vector3(7.4, 4.2, 5.6), 2.0)
-	# Solid limestone landing shelf so spawn is reliably dry above Y=1.0
 	_add_solid_ellipsoid(Vector3(0.0, -0.35, 10.8), Vector3(7.4, 1.85, 4.9), 1.6)
-	# Wide, gentle sloping dive ramp from the pool straight up onto the cenote ledge
-	_add_solid_ellipsoid(Vector3(-3.8, -1.25, 7.0), Vector3(4.6, 1.55, 4.4), 2.2)
+	_add_solid_ellipsoid(Vector3(-3.8 * s, -1.25, 7.0), Vector3(4.6, 1.55, 4.4), 2.2)
 	_add_solid_ellipsoid(Vector3(0.0, -1.55, 6.6), Vector3(4.8, 1.35, 3.6), 2.0)
 
-	# === 2. DRY UPPER GALLERY ("The Echoing Arch") ===
-	# Loops east from cenote ledge over to Crystal Cathedral balcony
+	# Compute transformed world biome centers for this seed
+	bio_world = to_world(BIO_CENTER)
+	crystal_world = to_world(CRYSTAL_CENTER)
+	vault_world = to_world(VAULT_CENTER)
+	column_world = to_world(COLUMN_HALL_CENTER)
+	air_bell_world = to_world(AIR_BELL_CENTER)
+
+	# === 2. DRY UPPER GALLERY ("The Echoing Arch", always opposite spiral entrance!) ===
+	var echo_end_dry := to_world_dry(Vector3(24.0, 4.6, -22.5))
+	var echo_mid_dry := to_world_dry(Vector3(24.0, 6.5, -4.5))
 	_add_chain(
 		[
-			Vector3(6.2, 3.2, 7.4),
-			Vector3(12.2, 4.0, 4.2),
-			Vector3(19.5, 5.2, 0.5),
-			Vector3(26.2, 5.8, -6.5),
-			Vector3(28.5, 5.2, -15.5),
-			Vector3(26.5, 4.4, -24.5),
+			to_world_dry(Vector3(6.2, 3.2, 7.4)),
+			to_world_dry(Vector3(12.2, 4.0, 4.2)),
+			to_world_dry(Vector3(19.5, 5.2, 0.5)),
+			to_world_dry(Vector3(25.2, 5.8, -6.5)),
+			to_world_dry(Vector3(26.5, 5.2, -14.8)),
+			echo_end_dry,
 		],
-		[3.1, 2.8, 3.4, 3.6, 3.0, 3.8],
+		[3.1, 2.8, 3.4, 3.6, 3.0, 3.6],
 		2.3
 	)
-	# Little vaulted midpoint room with natural echo & stalactites
-	_add_chamber(Vector3(24.0, 6.5, -4.5), Vector3(6.2, 4.6, 5.8), 2.6)
-	# Connecting ledge drop down into Crystal Cathedral east rim
-	_add_tunnel(Vector3(26.5, 4.4, -24.5), Vector3(25.2, 1.8, -28.0), 3.6, 4.4, 2.5)
+	_add_chamber(echo_mid_dry, Vector3(6.2, 4.6, 5.8), 2.6)
+	# Connect Echoing Arch smoothly to the seed-transformed Crystal Cathedral!
+	_add_tunnel(echo_end_dry, crystal_world + Vector3(0.0, 2.0, 0.0), 3.4, 4.2, 2.5)
 
 	# === 3. AIR POCKET BELL ("The Breathing Dome") ===
-	# Mid-cave dry dome at Y=0..+6.5, crucial refuge inside the maze!
-	_add_chamber(Vector3(-8.0, 2.0, -22.0), Vector3(6.6, 5.6, 6.2), 2.8)
-	# Tight claustrophobic upper squeeze tunnel connecting back to the Cenote rim
+	_add_chamber_w(Vector3(-8.0, 2.0, -22.0), Vector3(6.6, 5.6, 6.2), 2.8)
 	_add_chain(
 		[
-			Vector3(-5.8, 1.4, -8.5),
-			Vector3(-6.4, 1.5, -12.8),
-			Vector3(-5.4, 1.6, -15.6),
-			Vector3(-7.4, 1.7, -18.0),
+			Vector3(-5.8 * flip_x, 1.4, -8.5),
+			to_world(Vector3(-6.4, 1.5, -12.8)),
+			to_world(Vector3(-5.4, 1.6, -15.6)),
+			to_world(Vector3(-7.4, 1.7, -18.0)),
 		],
 		[2.7, 1.82, 1.76, 2.5],
 		1.45
 	)
 
 	# === 4. WEST SIPHON ("The Halocline Tunnel") ===
-	# Winding underwater entry plunging west-northwest from cenote floor
-	_add_chain(
+	_add_chain_w(
 		[
 			Vector3(-4.5, -3.2, -4.5),
 			Vector3(-10.5, -5.8, -9.8),
@@ -217,10 +312,11 @@ func _build_layout() -> void:
 			Vector3(-27.0, -13.2, -31.5),
 		],
 		[3.3, 2.35, 2.55, 2.7, 3.8],
-		1.9
+		1.9,
+		1.15
 	)
-	# Tight vertical-ish squeeze bypass connecting West Siphon up into the Breathing Dome!
-	_add_chain(
+	# Tight squeeze bypass connecting West Siphon up into the Breathing Dome!
+	_add_chain_w(
 		[
 			Vector3(-17.8, -9.0, -15.8),
 			Vector3(-14.6, -5.8, -18.8),
@@ -228,100 +324,130 @@ func _build_layout() -> void:
 			Vector3(-9.8, -1.8, -21.8),
 		],
 		[2.3, 1.78, 1.75, 2.8],
-		1.5
+		1.5,
+		0.7
 	)
 
-	# === MAZE BRANCHES & TIGHT SQUEEZES ===
-	# Branch A: "The Serpent Squeeze" — winding low-ceiling crawl looping under the Cenote
-	# from the West Siphon south side straight over to the East Amber Siphon!
-	_add_chain(
-		[
-			Vector3(-10.5, -5.8, -9.8),
-			Vector3(-9.2, -7.8, -4.2),
-			Vector3(-2.5, -8.8, 0.8),
-			Vector3(5.8, -8.2, -1.2),
-			Vector3(14.0, -7.5, -4.2),
-		],
-		[2.3, 1.78, 1.72, 1.85, 2.3],
-		1.45
-	)
-	# Branch B: "The Blind Fracture" — tense tight dead-end off the West Siphon (disorienting!)
-	_add_chain(
-		[
-			Vector3(-23.5, -11.6, -24.2),
-			Vector3(-31.2, -11.2, -21.8),
-			Vector3(-35.8, -9.8, -17.5),
-		],
-		[2.1, 1.76, 2.3],
-		1.45
-	)
-	# Branch C: "Upper Fault Loop" — tight winding tunnel linking Breathing Dome directly
-	# to the mid-tunnel between Column Hall & Crystal Cathedral!
-	_add_chain(
-		[
-			Vector3(-6.2, -1.5, -26.5),
-			Vector3(-4.5, -5.8, -31.2),
-			Vector3(-1.5, -9.2, -35.8),
-		],
-		[2.1, 1.76, 2.4],
-		1.45
-	)
-	# Branch D: "Silt Corkscrew" — sneaky maze loop linking Deep Rise back toward Amber Vault
-	_add_chain(
-		[
-			Vector3(22.8, -13.5, -37.2),
-			Vector3(31.5, -15.5, -33.8),
-			Vector3(37.8, -16.8, -26.5),
-			Vector3(38.2, -15.8, -18.2),
-		],
-		[2.4, 1.82, 1.78, 2.4],
-		1.5
-	)
-	# Branch E: "Echoing Dead-End Pocket" off the dry upper Arch (silent false lead!)
-	_add_chain(
-		[
-			Vector3(19.5, 5.2, 0.5),
-			Vector3(21.2, 5.8, 7.2),
-			Vector3(24.8, 6.2, 11.4),
-		],
-		[2.2, 1.80, 2.6],
-		1.5
-	)
-	# Branch F: "Low Cathedral Crawl" — narrow flooded squeeze slipping beneath the dry Crystal Island
-	_add_chain(
-		[
-			Vector3(14.2, -6.8, -33.6),
-			Vector3(18.8, -9.6, -29.2),
-			Vector3(24.2, -9.8, -27.5),
-			Vector3(29.8, -7.2, -25.2),
-		],
-		[2.3, 1.76, 1.74, 2.3],
-		1.45
-	)
-	# Branch G: "Deep Abyssal Pocket" — deepest chamber (-52m!) housing the trapped diver
-	_add_chain(
+	# === PROCEDURAL OPTIONAL MAZE BRANCHES & TIGHT SQUEEZES ===
+	# Each seed toggles different loops so the navigable labyrinth topology genuinely changes!
+	if _layout_rng.randf() < 0.72:
+		_add_chain_w(
+			[
+				Vector3(-10.5, -5.8, -9.8),
+				Vector3(-9.2, -7.8, -4.2),
+				Vector3(-2.5, -8.8, 0.8),
+				Vector3(5.8, -8.2, -1.2),
+				Vector3(14.0, -7.5, -4.2),
+			],
+			[2.3, 1.78, 1.72, 1.85, 2.3],
+			1.45,
+			0.9
+		)
+	if _layout_rng.randf() < 0.65:
+		_add_chain_w(
+			[
+				Vector3(-23.5, -11.6, -24.2),
+				Vector3(-31.2, -11.2, -21.8),
+				Vector3(-35.8, -9.8, -17.5),
+			],
+			[2.1, 1.76, 2.3],
+			1.45,
+			0.9
+		)
+	if _layout_rng.randf() < 0.68:
+		_add_chain_w(
+			[
+				Vector3(-6.2, -1.5, -26.5),
+				Vector3(-4.5, -5.8, -31.2),
+				Vector3(-1.5, -9.2, -35.8),
+			],
+			[2.1, 1.76, 2.4],
+			1.45,
+			0.8
+		)
+	if _layout_rng.randf() < 0.62:
+		_add_chain_w(
+			[
+				Vector3(22.8, -13.5, -37.2),
+				Vector3(31.5, -15.5, -33.8),
+				Vector3(37.8, -16.8, -26.5),
+				Vector3(38.2, -15.8, -18.2),
+			],
+			[2.4, 1.82, 1.78, 2.4],
+			1.5,
+			0.9
+		)
+	if _layout_rng.randf() < 0.58:
+		_add_chain(
+			[
+				to_world_dry(Vector3(19.5, 5.2, 0.5)),
+				to_world_dry(Vector3(21.2, 5.8, 7.2)),
+				to_world_dry(Vector3(24.8, 6.2, 11.4)),
+			],
+			[2.2, 1.80, 2.6],
+			1.5
+		)
+	if _layout_rng.randf() < 0.66:
+		_add_chain_w(
+			[
+				Vector3(14.2, -6.8, -33.6),
+				Vector3(18.8, -9.6, -29.2),
+				Vector3(24.2, -9.8, -27.5),
+				Vector3(29.8, -7.2, -25.2),
+			],
+			[2.3, 1.76, 1.74, 2.3],
+			1.45,
+			0.85
+		)
+
+	# Generate 4-6 brand-new random wandering dead-end tunnels & pockets per seed!
+	var hubs := [
+		Vector3(-27.0, -13.2, -31.5),
+		Vector3(-10.5, -5.8, -9.8),
+		Vector3(16.8, -7.2, -4.2),
+		Vector3(36.0, -15.0, -11.0),
+		Vector3(-8.0, -49.0, -51.5),
+		Vector3(18.5, -36.0, -43.0),
+		Vector3(24.0, -7.2, -32.0),
+	]
+	extra_branch_count = _layout_rng.randi_range(4, 6)
+	for _b in range(extra_branch_count):
+		var start_local: Vector3 = hubs[_layout_rng.randi() % hubs.size()]
+		var dir_ang := _layout_rng.randf_range(0.0, TAU)
+		var step1 := start_local + Vector3(cos(dir_ang) * 7.0, _layout_rng.randf_range(-3.0, 2.0), sin(dir_ang) * 7.0)
+		var dir_ang2 := dir_ang + _layout_rng.randf_range(-0.9, 0.9)
+		var step2 := step1 + Vector3(cos(dir_ang2) * 8.0, _layout_rng.randf_range(-3.5, 2.2), sin(dir_ang2) * 8.0)
+		step2.y = clampf(step2.y, -53.0, -3.5)
+		step1.y = clampf(step1.y, -53.0, -3.0)
+		var end_rad := _layout_rng.randf_range(2.8, 4.6)
+		_add_chain_w([start_local, step1, step2], [2.4, _layout_rng.randf_range(1.75, 2.3), end_rad], 1.6, 0.6)
+		if _layout_rng.randf() < 0.65:
+			_add_chamber_w(step2, Vector3(end_rad + 1.2, _layout_rng.randf_range(2.6, 4.4), end_rad + 1.0), 2.1)
+
+	# Deep Abyssal Pocket — deepest chamber housing the trapped diver
+	var pocket_end := Vector3(-27.8, -51.6, -60.2)
+	_add_chain_w(
 		[
 			Vector3(-18.2, -50.2, -52.5),
 			Vector3(-23.0, -51.2, -58.5),
-			Vector3(-27.8, -51.6, -60.2),
+			pocket_end,
 		],
-		[2.3, 1.86, 3.1],
-		1.5
+		[2.3, 1.86, 3.2],
+		1.5,
+		0.5
 	)
+	survivor_pos = to_world(Vector3(-26.8, -51.4, -59.2))
 
 	# === 5. SUNKEN COLUMN HALL ===
-	# Grand submerged limestone hall with towering fluted columns
-	_add_chamber(COLUMN_HALL_CENTER, Vector3(11.8, 8.6, 12.2), 3.4)
-	# Four dramatic floor-to-ceiling karst columns
-	_add_pillar(Vector3(-33.2, -23.0, -39.5), Vector3(-32.2, -3.5, -38.8), 1.85, 1.5)
-	_add_pillar(Vector3(-23.5, -23.0, -39.2), Vector3(-24.2, -3.5, -39.8), 1.65, 1.4)
-	_add_pillar(Vector3(-32.5, -23.0, -30.2), Vector3(-31.5, -3.5, -31.2), 1.55, 1.4)
-	_add_pillar(Vector3(-22.8, -23.0, -29.8), Vector3(-23.6, -3.5, -30.5), 1.45, 1.4)
-	# Side alcove housing Beacon #1
-	_add_chamber(Vector3(-36.5, -12.5, -35.0), Vector3(5.2, 4.4, 5.2), 2.2)
+	_add_chamber_w(COLUMN_HALL_CENTER, Vector3(11.8, 8.6, 12.2), 3.4)
+	_add_pillar_w(Vector3(-33.2, -23.0, -39.5), Vector3(-32.2, -3.5, -38.8), 1.85, 1.5)
+	_add_pillar_w(Vector3(-23.5, -23.0, -39.2), Vector3(-24.2, -3.5, -39.8), 1.65, 1.4)
+	_add_pillar_w(Vector3(-32.5, -23.0, -30.2), Vector3(-31.5, -3.5, -31.2), 1.55, 1.4)
+	_add_pillar_w(Vector3(-22.8, -23.0, -29.8), Vector3(-23.6, -3.5, -30.5), 1.45, 1.4)
+	_add_chamber_w(Vector3(-36.5, -12.5, -35.0), Vector3(5.2, 4.4, 5.2), 2.2)
 
-	# === 6. ABYSSAL CHIMNEY (deep vertical plunge down to -49m!) ===
-	_add_chain(
+	# === 6. ABYSSAL CHIMNEY ===
+	_add_chain_w(
 		[
 			Vector3(-28.0, -16.5, -41.5),
 			Vector3(-28.4, -27.5, -45.2),
@@ -329,11 +455,12 @@ func _build_layout() -> void:
 			Vector3(-25.8, -48.5, -48.5),
 		],
 		[4.0, 3.3, 3.4, 4.2],
-		2.5
+		2.5,
+		0.85
 	)
 
-	# === 7. BIOLUMINESCENT GROTTO (-49m deep abyssal sanctuary!) ===
-	_add_chain(
+	# === 7. BIOLUMINESCENT GROTTO ===
+	_add_chain_w(
 		[
 			Vector3(-25.8, -49.0, -48.5),
 			Vector3(-18.2, -50.2, -52.5),
@@ -342,15 +469,15 @@ func _build_layout() -> void:
 			Vector3(14.5, -46.5, -45.8),
 		],
 		[4.4, 4.2, 6.2, 5.4, 4.2],
-		2.8
+		2.8,
+		0.9
 	)
-	_add_chamber(Vector3(-8.0, -48.6, -51.5), Vector3(11.0, 6.8, 9.2), 3.4)
-	_add_chamber(Vector3(5.0, -48.4, -50.8), Vector3(7.4, 5.8, 6.8), 2.8)
-	# Central dark rock pillar in bio grotto for dramatic depth silhouette
-	_add_pillar(Vector3(-6.5, -56.5, -52.0), Vector3(-5.8, -40.5, -51.2), 1.5, 1.5)
+	_add_chamber_w(Vector3(-8.0, -48.6, -51.5), Vector3(11.0, 6.8, 9.2), 3.4)
+	_add_chamber_w(Vector3(5.0, -48.4, -50.8), Vector3(7.4, 5.8, 6.8), 2.8)
+	_add_pillar_w(Vector3(-6.5, -56.5, -52.0), Vector3(-5.8, -40.5, -51.2), 1.5, 1.5)
 
-	# === 8. DEEP RISE -> CRYSTAL CATHEDRAL (-46.5m -> -6.5m!) ===
-	_add_chain(
+	# === 8. DEEP RISE -> CRYSTAL CATHEDRAL ===
+	_add_chain_w(
 		[
 			Vector3(14.5, -46.5, -45.8),
 			Vector3(18.5, -36.0, -43.0),
@@ -359,20 +486,17 @@ func _build_layout() -> void:
 			Vector3(24.0, -6.5, -34.2),
 		],
 		[3.9, 3.3, 3.4, 3.6, 4.8],
-		2.4
+		2.4,
+		0.8
 	)
 
 	# === 9. CRYSTAL CATHEDRAL ===
-	# Half-flooded colossal dome with central dry crystal island
-	_add_chamber(Vector3(24.0, 1.5, -32.0), Vector3(12.2, 12.2, 11.4), 3.6)
-	# Lower flooded basin under the crystal island
-	_add_chamber(Vector3(24.0, -7.2, -32.0), Vector3(10.5, 5.8, 9.8), 3.0)
-	# Central dry rock island breaking the water surface at Y=+1.1
-	_add_solid_ellipsoid(Vector3(24.0, -0.5, -31.8), Vector3(4.3, 1.85, 3.8), 1.5)
+	_add_chamber_w(Vector3(24.0, 1.5, -32.0), Vector3(12.2, 12.2, 11.4), 3.6)
+	_add_chamber_w(Vector3(24.0, -7.2, -32.0), Vector3(10.5, 5.8, 9.8), 3.0)
+	_add_solid_ellipsoid(to_world(Vector3(24.0, -0.5, -31.8)), Vector3(4.3 * xz_scale, 1.85, 3.8 * xz_scale), 1.5)
 
 	# === 10. CRYSTAL <-> COLUMN HALL TUNNEL ===
-	# Narrower, eerie winding underwater passage linking east & west wings
-	_add_chain(
+	_add_chain_w(
 		[
 			Vector3(-18.5, -11.8, -35.5),
 			Vector3(-10.5, -11.2, -39.2),
@@ -381,16 +505,14 @@ func _build_layout() -> void:
 			Vector3(14.2, -6.8, -33.6),
 		],
 		[3.1, 2.1, 1.88, 2.15, 3.2],
-		1.7
+		1.7,
+		0.85
 	)
-	# Subtle underwater window pillar framing the east end
-	_add_pillar(Vector3(12.5, -13.0, -33.8), Vector3(12.8, -1.0, -33.4), 1.05, 1.1)
+	_add_pillar_w(Vector3(12.5, -13.0, -33.8), Vector3(12.8, -1.0, -33.4), 1.05, 1.1)
 
 	# === 11. FLOODED VAULT ("Amber Vault") ===
-	# Warm mineral chamber accessible from both the Cenote and the Crystal Cathedral
-	_add_chamber(VAULT_CENTER, Vector3(9.4, 6.8, 9.0), 3.2)
-	# East siphon from Cenote lagoon
-	_add_chain(
+	_add_chamber_w(VAULT_CENTER, Vector3(9.4, 6.8, 9.0), 3.2)
+	_add_chain_w(
 		[
 			Vector3(8.5, -3.5, -2.5),
 			Vector3(16.8, -7.2, -4.2),
@@ -398,36 +520,45 @@ func _build_layout() -> void:
 			Vector3(31.8, -14.2, -10.0),
 		],
 		[3.2, 2.7, 2.8, 3.5],
-		2.1
+		2.1,
+		0.85
 	)
-	# Secret passage between Crystal Cathedral and Amber Vault
-	_add_chain(
+	_add_chain_w(
 		[
 			Vector3(29.8, -7.2, -25.2),
 			Vector3(33.4, -10.8, -20.5),
 			Vector3(35.8, -13.8, -15.8),
 		],
 		[3.0, 2.55, 3.2],
-		2.0
+		2.0,
+		0.7
 	)
-	# One dramatic stalagmite-like pillar in the vault
-	_add_pillar(Vector3(41.0, -23.0, -14.0), Vector3(40.2, -7.5, -13.2), 1.5, 1.4)
+	_add_pillar_w(Vector3(41.0, -23.0, -14.0), Vector3(40.2, -7.5, -13.2), 1.5, 1.4)
+
+	# === 5 RARE RED RESCUE FLARES (world-space transformed!) ===
+	flare_positions = [
+		entrance_flare,
+		to_world(Vector3(-4.2, -2.5, -4.0)),
+		to_world(Vector3(-26.8, -14.2, -31.8)),
+		to_world(Vector3(-26.8, -39.0, -47.8)),
+		to_world(Vector3(-22.2, -50.8, -57.2)),
+	]
 
 	# === SURVEY BEACONS (3 Ancient Exploration Objectives) ===
 	beacon_positions = [
 		{
 			"name": "Column Hall Relay",
-			"pos": Vector3(-35.6, -13.4, -35.0),
+			"pos": to_world(Vector3(-35.6, -13.4, -35.0)),
 			"color": Color(0.22, 0.92, 1.0),
 		},
 		{
 			"name": "Abyssal Bio-Node",
-			"pos": Vector3(-1.5, -50.2, -51.8),
+			"pos": to_world(Vector3(-1.5, -50.2, -51.8)),
 			"color": Color(0.18, 1.0, 0.72),
 		},
 		{
 			"name": "Amber Vault Core",
-			"pos": Vector3(38.2, -17.5, -9.2),
+			"pos": to_world(Vector3(38.2, -17.5, -9.2)),
 			"color": Color(1.0, 0.68, 0.22),
 		},
 	]
@@ -435,16 +566,16 @@ func _build_layout() -> void:
 	# === NAMED ZONES (for HUD dive computer display) ===
 	zones = [
 		{"name": "OUTSIDE CLEARING", "pos": Vector3(0.0, 12.0, 28.0), "radius": 14.0},
-		{"name": "CAVE ENTRANCE", "pos": Vector3(0.0, 8.0, 16.0), "radius": 9.0},
+		{"name": "SPIRAL ENTRANCE", "pos": entrance_mid, "radius": 10.0},
 		{"name": "CENOTE ENTRANCE", "pos": Vector3(0.0, 2.0, 0.0), "radius": 14.5},
-		{"name": "ECHOING ARCH", "pos": Vector3(22.0, 5.2, -6.0), "radius": 13.0},
-		{"name": "BREATHING DOME", "pos": AIR_BELL_CENTER, "radius": 9.5},
-		{"name": "WEST SIPHON", "pos": Vector3(-16.0, -8.5, -15.0), "radius": 10.5},
-		{"name": "SUNKEN COLUMN HALL", "pos": COLUMN_HALL_CENTER, "radius": 15.5},
-		{"name": "ABYSSAL CHIMNEY", "pos": Vector3(-27.0, -32.0, -46.0), "radius": 16.0},
-		{"name": "BIOLUMINESCENT GROTTO", "pos": Vector3(-4.0, -49.5, -51.0), "radius": 22.0},
-		{"name": "CRYSTAL CATHEDRAL", "pos": Vector3(24.0, 0.0, -32.0), "radius": 15.5},
-		{"name": "AMBER VAULT", "pos": VAULT_CENTER, "radius": 12.5},
+		{"name": "ECHOING ARCH", "pos": to_world_dry(Vector3(22.0, 5.2, -6.0)), "radius": 13.0},
+		{"name": "BREATHING DOME", "pos": air_bell_world, "radius": 9.5},
+		{"name": "WEST SIPHON", "pos": to_world(Vector3(-16.0, -8.5, -15.0)), "radius": 10.5},
+		{"name": "SUNKEN COLUMN HALL", "pos": column_world, "radius": 15.5},
+		{"name": "ABYSSAL CHIMNEY", "pos": to_world(Vector3(-27.0, -32.0, -46.0)), "radius": 16.0},
+		{"name": "BIOLUMINESCENT GROTTO", "pos": to_world(Vector3(-4.0, -49.5, -51.0)), "radius": 22.0},
+		{"name": "CRYSTAL CATHEDRAL", "pos": crystal_world, "radius": 15.5},
+		{"name": "AMBER VAULT", "pos": vault_world, "radius": 12.5},
 	]
 
 
@@ -552,7 +683,7 @@ func evaluate(p: Vector3) -> float:
 	# Keep the outside spawn clearing, cenote ledge & crystal island tops gently flatter
 	var outside_flat := clampf(1.0 - Vector2(p.x, p.z - 28.0).length() / 11.0, 0.0, 1.0)
 	var spawn_flat := clampf(1.0 - Vector2(p.x, p.z - 10.2).length() / 5.5, 0.0, 1.0)
-	var island_flat := clampf(1.0 - Vector2(p.x - 24.0, p.z + 31.8).length() / 4.2, 0.0, 1.0)
+	var island_flat := clampf(1.0 - Vector2(p.x - crystal_world.x, p.z - crystal_world.z).length() / 4.2, 0.0, 1.0)
 	var flatten := maxf(outside_flat, maxf(spawn_flat, island_flat)) * 0.72
 	d += rock_disp * (1.0 - flatten)
 

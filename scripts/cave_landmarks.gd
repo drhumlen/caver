@@ -25,8 +25,8 @@ func build_all(sdf: CaveSDF, seed_val: int = 1337) -> void:
 	_build_abandoned_camp(sdf)
 	_build_lost_strobe_rig(sdf)
 	_build_glowworms(sdf, seed_val)
-	_build_jellyfish(seed_val)
-	_build_cave_fish(seed_val)
+	_build_jellyfish(sdf, seed_val)
+	_build_cave_fish(sdf, seed_val)
 
 
 func _mat(col: Color, rough: float = 0.72, metal: float = 0.0, emit: Color = Color.BLACK, emit_mul: float = 0.0) -> StandardMaterial3D:
@@ -43,7 +43,7 @@ func _mat(col: Color, rough: float = 0.72, metal: float = 0.0, emit: Color = Col
 
 func _build_ancient_archway(sdf: CaveSDF) -> void:
 	"""Submerged ancient carved stone gateway framing the entry to Sunken Column Hall."""
-	var base_pos := Vector3(-23.2, -13.2, -31.8)
+	var base_pos := sdf.to_world(Vector3(-23.2, -13.2, -31.8))
 	var hit := sdf.ray_to_surface(base_pos, Vector3.DOWN, 12.0, 0.25)
 	var floor_y: float = hit["pos"].y if hit["hit"] else -18.5
 	var root := Node3D.new()
@@ -106,7 +106,7 @@ func _build_ancient_archway(sdf: CaveSDF) -> void:
 
 func _build_fossil_ribcage(sdf: CaveSDF) -> void:
 	"""Colossal pale fossilized ribs arching silently out of the deep cave silt."""
-	var center := Vector3(-28.8, -14.5, -37.2)
+	var center := sdf.to_world(Vector3(-28.8, -14.5, -37.2))
 	var hit := sdf.ray_to_surface(center, Vector3.DOWN, 12.0, 0.25)
 	var floor_y: float = hit["pos"].y if hit["hit"] else -19.8
 
@@ -151,7 +151,7 @@ func _build_fossil_ribcage(sdf: CaveSDF) -> void:
 
 func _build_abyssal_obelisk(sdf: CaveSDF) -> void:
 	"""Monolithic submerged obelisk pulsing softly inside the Bioluminescent Grotto."""
-	var target := Vector3(-11.2, -48.5, -52.4)
+	var target := sdf.to_world(Vector3(-11.2, -48.5, -52.4))
 	var hit := sdf.ray_to_surface(target, Vector3.DOWN, 14.0, 0.25)
 	var fy: float = hit["pos"].y if hit["hit"] else -54.5
 	var root := Node3D.new()
@@ -196,8 +196,8 @@ func _build_abyssal_obelisk(sdf: CaveSDF) -> void:
 func _build_abandoned_camp(sdf: CaveSDF) -> void:
 	"""Forgotten explorer gear & flickering lantern in the Echoing Arch dry gallery."""
 	var spots := [
-		Vector3(23.2, 5.5, -4.6),   # Echoing Arch dry upper gallery
-		Vector3(23.4, 3.6, -31.8),  # Crystal Cathedral central dry island!
+		sdf.to_world_dry(Vector3(23.2, 5.5, -4.6)),   # Echoing Arch dry upper gallery
+		sdf.crystal_world + Vector3(-0.6, 5.6, 0.0),  # Crystal Cathedral central dry island!
 	]
 	var mat_crate := _mat(Color(0.28, 0.20, 0.13), 0.9)
 	var mat_tank := _mat(Color(0.56, 0.24, 0.14), 0.58, 0.35)
@@ -270,7 +270,7 @@ func _build_abandoned_camp(sdf: CaveSDF) -> void:
 
 func _build_lost_strobe_rig(sdf: CaveSDF) -> void:
 	"""Eerie silent diver beacon/camera rig left behind in the dark West Siphon."""
-	var spot := Vector3(-16.2, -8.5, -14.8)
+	var spot := sdf.to_world(Vector3(-16.2, -8.5, -14.8))
 	var hit := sdf.ray_to_surface(spot, Vector3.DOWN, 10.0, 0.2)
 	var p: Vector3 = hit["pos"] if hit["hit"] else spot
 	var rig := Node3D.new()
@@ -328,8 +328,8 @@ func _build_glowworms(sdf: CaveSDF, seed_val: int) -> void:
 
 	# Rare biome-specific glowworm pocket: Breathing Dome sanctuary + sparse Crystal ceiling
 	var zones := [
-		{"c": Vector3(-8.0, 3.0, -22.0), "r": 4.8, "n": 18},
-		{"c": Vector3(24.0, 6.2, -32.0), "r": 8.0, "n": 12},
+		{"c": sdf.air_bell_world + Vector3(0.0, 1.0, 0.0), "r": 4.8, "n": 18},
+		{"c": sdf.crystal_world + Vector3(0.0, 8.2, 0.0), "r": 8.0, "n": 12},
 	]
 	var container := Node3D.new()
 	container.name = "CaveGlowworms"
@@ -364,16 +364,16 @@ func _build_glowworms(sdf: CaveSDF, seed_val: int) -> void:
 			container.add_child(bead)
 
 
-func _build_jellyfish(seed_val: int) -> void:
+func _build_jellyfish(sdf: CaveSDF, seed_val: int) -> void:
 	"""Hauntingly serene drifting bioluminescent jellyfish pulsing silently through the dark."""
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_val + 1607
 
 	# Rare eerie solitary drifters strictly in the deepest Abyssal / Bio-Grotto biome (-49m)
 	var specs := [
-		{"pos": Vector3(-13.5, -47.5, -51.5), "col": Color(0.14, 0.88, 0.78), "sc": 1.15},
-		{"pos": Vector3(-2.5, -46.8, -52.6), "col": Color(0.38, 0.56, 0.96), "sc": 0.92},
-		{"pos": Vector3(-27.2, -37.0, -47.0), "col": Color(0.22, 0.78, 0.92), "sc": 0.85},
+		{"pos": sdf.to_world(Vector3(-13.5, -47.5, -51.5)), "col": Color(0.14, 0.88, 0.78), "sc": 1.15},
+		{"pos": sdf.to_world(Vector3(-2.5, -46.8, -52.6)), "col": Color(0.38, 0.56, 0.96), "sc": 0.92},
+		{"pos": sdf.to_world(Vector3(-27.2, -37.0, -47.0)), "col": Color(0.22, 0.78, 0.92), "sc": 0.85},
 	]
 
 	for i in range(specs.size()):
@@ -430,7 +430,7 @@ func _build_jellyfish(seed_val: int) -> void:
 		})
 
 
-func _build_cave_fish(seed_val: int) -> void:
+func _build_cave_fish(sdf: CaveSDF, seed_val: int) -> void:
 	"""Mirror-silver cave fish that glint like tiny sequins when swept by your headlamp."""
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_val + 1901
@@ -444,7 +444,7 @@ func _build_cave_fish(seed_val: int) -> void:
 	# Rare silent fish schools (Cenote pool & deep Column Hall only)
 	var school_defs := [
 		{"center": Vector3(0.0, -2.5, -1.5), "r": 3.4, "n": 9, "spd": 0.40},
-		{"center": Vector3(-28.0, -12.5, -34.5), "r": 4.2, "n": 10, "spd": 0.32},
+		{"center": sdf.column_world, "r": 4.2, "n": 10, "spd": 0.32},
 	]
 	for si in range(school_defs.size()):
 		var sd: Dictionary = school_defs[si]

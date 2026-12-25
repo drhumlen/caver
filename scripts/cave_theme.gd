@@ -9,7 +9,7 @@ enum Archetype {
 	LUSH_CENOTE,
 	SILT_LABYRINTH,
 	OBSIDIAN_MIRROR,
-	RUNIC_SHIMMER,
+	SLATE_CAVERN,
 	AMBER_CALDERA,
 }
 
@@ -62,8 +62,8 @@ var aurora_c: Color = Color(0.42, 0.20, 0.78)
 var outside_fog_color: Color = Color(0.018, 0.052, 0.068)
 
 # Light-reactive mysterious underwater shimmer (ZERO self-glow — only visible under real light!)
-var shimmer_strength: float = 0.45
-var shimmer_pattern: int = 0 # 0=voronoi cells, 1=interference ripples, 2=prism lattice, 3=spiral veins
+var shimmer_strength: float = 0.0
+var shimmer_pattern: int = 0
 var shimmer_color_a: Color = Color(0.12, 0.95, 0.88)
 var shimmer_color_b: Color = Color(0.58, 0.36, 1.0)
 var shimmer_scale: float = 0.68
@@ -83,8 +83,7 @@ static func from_seed(sv: int) -> CaveTheme:
 	# Sequential seeds rotate through all 6 distinct archetypes evenly!
 	var idx := absi(sv + (sv / 6)) % 6
 	if sv == 1337:
-		# Keep default seed rich & mysterious with noticeable light-only shimmer
-		idx = Archetype.RUNIC_SHIMMER
+		idx = Archetype.SLATE_CAVERN
 	t.archetype = idx
 
 	match idx:
@@ -272,8 +271,8 @@ static func from_seed(sv: int) -> CaveTheme:
 			t.shimmer_color_b = Color(0.92, 0.46, 0.98)
 			t.shimmer_scale = rng.randf_range(0.65, 1.05)
 
-		Archetype.RUNIC_SHIMMER:
-			t.display_name = "SHIMMER GROTTO"
+		Archetype.SLATE_CAVERN:
+			t.display_name = "SLATE CAVERN"
 			t.rock_tint = Color(0.76, 0.82, 0.96)
 			t.moss_amount = 0.35
 			t.snow_amount = 0.0
@@ -312,9 +311,8 @@ static func from_seed(sv: int) -> CaveTheme:
 			t.aurora_c = Color(0.48, 0.22, 0.84)
 			t.outside_fog_color = Color(0.018, 0.052, 0.068)
 
-			# Signature vivid illumination-reactive underwater mystery pattern!
-			t.shimmer_pattern = rng.randi_range(0, 3)
-			t.shimmer_strength = rng.randf_range(0.72, 1.05)
+			# No artificial glowing underwater grid — keep caves dark, serene, and natural!
+			t.shimmer_strength = 0.0
 			var palettes := [
 				[Color(0.08, 1.0, 0.86), Color(0.86, 0.28, 1.0)],  # Electric Cyan / Magenta
 				[Color(1.0, 0.76, 0.18), Color(0.14, 0.92, 0.96)], # Gold / Turquoise
