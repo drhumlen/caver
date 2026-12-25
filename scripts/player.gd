@@ -167,61 +167,65 @@ func _setup_particles() -> void:
 	_bubbles.draw_pass_1 = bq
 	diver.bubble_anchor.add_child(_bubbles)
 
-	# 2. Silt plume kicked up near submerged rock floors
+	var soft_silt_tex := PropMeshes.make_soft_dot_texture(64, 0.08)
+	var fine_dot_tex := PropMeshes.make_soft_dot_texture(64, 0.24)
+
+	# 2. Soft round silt cloud kicked up near submerged rock floors
 	_silt = GPUParticles3D.new()
 	_silt.emitting = false
-	_silt.amount = 72
-	_silt.lifetime = 3.4
+	_silt.amount = 28
+	_silt.lifetime = 3.2
 	_silt.local_coords = false
 	var sp := ParticleProcessMaterial.new()
 	sp.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
 	sp.emission_sphere_radius = 0.55
 	sp.direction = Vector3(0.0, 0.35, 0.0)
 	sp.spread = 75.0
-	sp.initial_velocity_min = 0.15
-	sp.initial_velocity_max = 0.52
-	sp.gravity = Vector3(0.0, -0.09, 0.0)
-	sp.scale_min = 0.16
-	sp.scale_max = 0.42
+	sp.initial_velocity_min = 0.12
+	sp.initial_velocity_max = 0.42
+	sp.gravity = Vector3(0.0, -0.07, 0.0)
+	sp.scale_min = 0.55
+	sp.scale_max = 1.15
 	_silt.process_material = sp
 	var sq := QuadMesh.new()
-	sq.size = Vector2(0.5, 0.5)
+	sq.size = Vector2(0.28, 0.28)
 	var sm := StandardMaterial3D.new()
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	sm.albedo_color = Color(0.42, 0.48, 0.50, 0.22)
+	sm.albedo_texture = soft_silt_tex
+	sm.albedo_color = Color(0.42, 0.46, 0.48, 0.16)
 	sq.material = sm
 	_silt.draw_pass_1 = sq
 	add_child(_silt)
 	_silt.position = Vector3(0.0, -0.62, 0.0)
 
-	# 3. Drifting serene marine snow / shimmering cave motes surrounding the diver
-	#    (makes the headlamp volumetric beam look alive everywhere in the cave!)
+	# 3. Rare fine-grained round marine snow / cave dust surrounding the diver
 	_marine_snow = GPUParticles3D.new()
 	_marine_snow.emitting = true
-	_marine_snow.amount = 220
-	_marine_snow.lifetime = 6.5
+	_marine_snow.amount = 46
+	_marine_snow.lifetime = 7.5
 	_marine_snow.local_coords = false
 	var mp := ParticleProcessMaterial.new()
 	mp.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	mp.emission_box_extents = Vector3(7.5, 5.5, 7.5)
-	mp.direction = Vector3(0.15, 0.12, -0.08)
+	mp.emission_box_extents = Vector3(8.0, 5.5, 8.0)
+	mp.direction = Vector3(0.15, 0.10, -0.08)
 	mp.spread = 180.0
-	mp.initial_velocity_min = 0.05
-	mp.initial_velocity_max = 0.18
-	mp.gravity = Vector3(0.0, -0.015, 0.0)
-	mp.scale_min = 0.025
-	mp.scale_max = 0.068
+	mp.initial_velocity_min = 0.03
+	mp.initial_velocity_max = 0.11
+	mp.gravity = Vector3(0.0, -0.01, 0.0)
+	mp.scale_min = 0.42
+	mp.scale_max = 0.92
 	_marine_snow.process_material = mp
 	var mq := QuadMesh.new()
-	mq.size = Vector2(0.075, 0.075)
+	mq.size = Vector2(0.038, 0.038)
 	var mm := StandardMaterial3D.new()
 	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mm.albedo_color = Color(0.64, 0.92, 1.0, 0.48)
+	mm.albedo_texture = fine_dot_tex
+	mm.albedo_color = Color(0.64, 0.90, 1.0, 0.32)
 	mq.material = mm
 	_marine_snow.draw_pass_1 = mq
 	add_child(_marine_snow)
@@ -515,9 +519,9 @@ func _physics_process(delta: float) -> void:
 	diver.update_oxygen_visual(o2_pct)
 	diver.update_animation(delta, is_submerged, velocity.length(), sprinting, _smooth_pitch, is_on_floor(), in_vec.x)
 
-	# Slightly keep marine snow density soft in dry air & lush underwater
+	# Subtle rare marine snow underwater & very faint fine cave dust in dry air
 	var snow_mat := (_marine_snow.draw_pass_1.material as StandardMaterial3D)
-	snow_mat.albedo_color = Color(0.58, 0.90, 1.0, 0.56) if is_submerged else Color(0.84, 0.94, 1.0, 0.28)
+	snow_mat.albedo_color = Color(0.56, 0.86, 0.96, 0.34) if is_submerged else Color(0.80, 0.90, 0.96, 0.16)
 
 	# Handle O2 blackout & safe cenote respawn
 	if oxygen <= 0.0:

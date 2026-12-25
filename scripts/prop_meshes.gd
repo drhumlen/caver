@@ -279,3 +279,23 @@ static func make_fan_coral(seed_val: int = 31) -> ArrayMesh:
 			st.add_vertex(p0); st.add_vertex(p2); st.add_vertex(p1)
 	st.generate_normals()
 	return st.commit()
+
+
+static func make_soft_dot_texture(size: int = 64, hardness: float = 0.25) -> GradientTexture2D:
+	"""Smooth circular radial-falloff sprite texture so particles look round & silky, never square."""
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, clampf(hardness, 0.05, 0.6), 0.72, 1.0])
+	grad.colors = PackedColorArray([
+		Color(1.0, 1.0, 1.0, 1.0),
+		Color(1.0, 1.0, 1.0, 0.75),
+		Color(1.0, 1.0, 1.0, 0.16),
+		Color(1.0, 1.0, 1.0, 0.0),
+	])
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(0.5, 0.0)
+	tex.width = size
+	tex.height = size
+	return tex

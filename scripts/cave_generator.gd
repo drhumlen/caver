@@ -624,91 +624,96 @@ func _build_initial_camp_flare() -> void:
 
 
 func _build_ambient_particles() -> void:
-	# Drifting dust motes / sunlit pollen in the cenote shaft
+	var dot_tex := PropMeshes.make_soft_dot_texture(64, 0.22)
+	var silt_tex := PropMeshes.make_soft_dot_texture(64, 0.12)
+
+	# Rare fine drifting dust motes in the cenote shaft
 	var motes := GPUParticles3D.new()
 	motes.name = "CenoteMotes"
 	motes.position = Vector3(0.0, 5.5, -1.0)
-	motes.amount = 140
-	motes.lifetime = 8.0
+	motes.amount = 38
+	motes.lifetime = 9.0
 	var pmat := ParticleProcessMaterial.new()
 	pmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	pmat.emission_box_extents = Vector3(8.5, 6.5, 8.5)
 	pmat.direction = Vector3(0.2, -0.35, 0.1)
-	pmat.initial_velocity_min = 0.08
-	pmat.initial_velocity_max = 0.28
-	pmat.gravity = Vector3(0.0, -0.04, 0.0)
-	pmat.scale_min = 0.025
-	pmat.scale_max = 0.06
-	pmat.color = Color(0.82, 0.96, 1.0, 0.55)
+	pmat.initial_velocity_min = 0.06
+	pmat.initial_velocity_max = 0.20
+	pmat.gravity = Vector3(0.0, -0.025, 0.0)
+	pmat.scale_min = 0.35
+	pmat.scale_max = 0.85
+	pmat.color = Color(0.82, 0.96, 1.0, 0.38)
 	motes.process_material = pmat
 
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.08, 0.08)
+	quad.size = Vector2(0.045, 0.045)
 	var qmat := StandardMaterial3D.new()
 	qmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	qmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	qmat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	qmat.albedo_color = Color(0.85, 0.98, 1.0, 0.55)
+	qmat.albedo_texture = dot_tex
+	qmat.albedo_color = Color(0.82, 0.95, 1.0, 0.36)
 	quad.material = qmat
 	motes.draw_pass_1 = quad
 	add_child(motes)
 
-	# Glowing floating spores in the Bioluminescent Grotto
+	# Rare delicate glowing spores strictly in the Bioluminescent Grotto
 	var spores := GPUParticles3D.new()
 	spores.name = "BioSpores"
 	spores.position = Vector3(-4.0, -29.5, -51.5)
-	spores.amount = 180
-	spores.lifetime = 7.0
+	spores.amount = 42
+	spores.lifetime = 8.0
 	var spmat := ParticleProcessMaterial.new()
 	spmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	spmat.emission_box_extents = Vector3(16.0, 5.5, 9.0)
-	spmat.initial_velocity_min = 0.06
-	spmat.initial_velocity_max = 0.22
-	spmat.gravity = Vector3(0.0, 0.04, 0.0)
-	spmat.scale_min = 0.04
-	spmat.scale_max = 0.1
+	spmat.emission_box_extents = Vector3(14.0, 5.0, 8.0)
+	spmat.initial_velocity_min = 0.04
+	spmat.initial_velocity_max = 0.15
+	spmat.gravity = Vector3(0.0, 0.025, 0.0)
+	spmat.scale_min = 0.4
+	spmat.scale_max = 0.9
 	spores.process_material = spmat
 	var squad := QuadMesh.new()
-	squad.size = Vector2(0.11, 0.11)
+	squad.size = Vector2(0.055, 0.055)
 	var sqmat := StandardMaterial3D.new()
 	sqmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sqmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sqmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	sqmat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	sqmat.albedo_color = Color(0.18, 1.0, 0.88, 0.72)
+	sqmat.albedo_texture = dot_tex
+	sqmat.albedo_color = Color(0.14, 0.88, 0.78, 0.42)
 	squad.material = sqmat
 	spores.draw_pass_1 = squad
 	add_child(spores)
 
-	# Serene glowing coral/plankton wisps in Sunken Column Hall & Crystal Cathedral pool
+	# Very sparse serene wisps inside the two rare glowing biomes only
 	var wisp_spots := [
-		{"pos": Vector3(-28.0, -13.0, -35.0), "ext": Vector3(11.0, 6.5, 11.0), "col": Color(0.28, 0.88, 1.0, 0.62)},
-		{"pos": Vector3(24.0, -4.5, -32.0), "ext": Vector3(10.0, 6.0, 10.0), "col": Color(0.76, 0.48, 1.0, 0.62)},
-		{"pos": Vector3(37.0, -14.8, -11.0), "ext": Vector3(8.5, 5.2, 8.5), "col": Color(1.0, 0.72, 0.28, 0.58)},
+		{"pos": Vector3(24.0, -4.5, -32.0), "ext": Vector3(9.5, 5.5, 9.5), "col": Color(0.68, 0.42, 0.96, 0.30)},
+		{"pos": Vector3(37.0, -14.8, -11.0), "ext": Vector3(8.0, 4.8, 8.0), "col": Color(0.96, 0.68, 0.24, 0.30)},
 	]
 	for i in range(wisp_spots.size()):
 		var ws: Dictionary = wisp_spots[i]
 		var w := GPUParticles3D.new()
 		w.name = "SereneWisps_%d" % i
 		w.position = ws["pos"]
-		w.amount = 110
-		w.lifetime = 8.0
+		w.amount = 24
+		w.lifetime = 8.5
 		var wm := ParticleProcessMaterial.new()
 		wm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 		wm.emission_box_extents = ws["ext"]
-		wm.initial_velocity_min = 0.04
-		wm.initial_velocity_max = 0.16
-		wm.gravity = Vector3(0.0, 0.025, 0.0)
-		wm.scale_min = 0.045
-		wm.scale_max = 0.11
+		wm.initial_velocity_min = 0.03
+		wm.initial_velocity_max = 0.12
+		wm.gravity = Vector3(0.0, 0.02, 0.0)
+		wm.scale_min = 0.4
+		wm.scale_max = 0.95
 		w.process_material = wm
 		var wq := QuadMesh.new()
-		wq.size = Vector2(0.11, 0.11)
+		wq.size = Vector2(0.055, 0.055)
 		var wqm := StandardMaterial3D.new()
 		wqm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		wqm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		wqm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		wqm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		wqm.albedo_texture = silt_tex
 		wqm.albedo_color = ws["col"]
 		wq.material = wqm
 		w.draw_pass_1 = wq
