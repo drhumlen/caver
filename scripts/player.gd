@@ -662,6 +662,22 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
+	# Brush aside any lightweight glowsticks/torches in our path instead of stopping on them!
+	var p_spd := velocity.length()
+	if p_spd > 0.25:
+		for node in get_tree().get_nodes_in_group("glowsticks"):
+			var gs := node as RigidBody3D
+			if gs == null:
+				continue
+			var delta_v := gs.global_position - (global_position - Vector3(0.0, 0.35, 0.0))
+			var dist := delta_v.length()
+			if dist < 0.85 and dist > 0.001:
+				var away := delta_v / dist
+				var push := (velocity.normalized() * 0.65 + away * 0.55).normalized()
+				var strength := clampf(p_spd * 0.85, 1.4, 4.8) * (1.0 - dist / 0.85 + 0.35)
+				gs.apply_central_impulse(push * strength * gs.mass * (delta * 18.0))
+				gs.apply_torque_impulse(Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * 0.06)
+
 	# Animate articulated diver character + diegetic O2 tank bar + deep headlamp flicker!
 	var o2_pct := oxygen / MAX_OXYGEN
 	var cur_depth := maxf(CaveSDF.WATER_LEVEL - global_position.y, 0.0)

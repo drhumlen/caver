@@ -17,6 +17,10 @@ static func create(pos: Vector3, impulse: Vector3, color: Color) -> Glowstick:
 	gs.linear_damp = 0.35
 	gs.angular_damp = 0.55
 	gs.continuous_cd = true
+	# Layer 3 so player (layer 1) never snags or stops on glowsticks; still collides with rock (1) & other sticks (4)
+	gs.collision_layer = 4
+	gs.collision_mask = 1 | 4
+	gs.add_to_group("glowsticks")
 	gs._phase = randf_range(0.0, TAU)
 
 	var col := CollisionShape3D.new()
