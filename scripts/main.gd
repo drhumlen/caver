@@ -250,12 +250,19 @@ func _process(delta: float) -> void:
 	var target_vol_dens: float
 	var target_amb: float
 	if sub:
+		var murk := clampf(_player.ambient_murk * 0.65 + _player.silt_level * 0.92, 0.0, 1.0)
 		var shallow := Color(0.001, 0.006, 0.012)
 		var deep := Color(0.0, 0.0, 0.002)
-		target_fog_col = shallow.lerp(deep, depth_norm)
-		target_fog_dens = lerpf(0.044, 0.058, depth_norm)
-		target_vol_dens = lerpf(0.030, 0.040, depth_norm)
+		var mud_fog := Color(0.028, 0.024, 0.014)
+		target_fog_col = shallow.lerp(deep, depth_norm).lerp(mud_fog, murk * 0.72)
+		# Heavy visibility drop during provoked silt-out!
+		target_fog_dens = lerpf(0.044, 0.058, depth_norm) + murk * 0.19
+		target_vol_dens = lerpf(0.030, 0.040, depth_norm) + murk * 0.085
 		target_amb = 0.0
+		# Classic headlamp backscatter shimmer inside thick murky silt
+		if _player.diver.beam_cone.visible:
+			var cm := _player.diver.beam_cone.material_override as ShaderMaterial
+			cm.set_shader_parameter("intensity", lerpf(0.20, 0.36, murk))
 	else:
 		# Borderline pitch-dark caverns — glowsticks are your sole lifeline
 		var near_cenote := clampf(1.0 - Vector2(_player.global_position.x, _player.global_position.z).length() / 16.0, 0.0, 1.0)

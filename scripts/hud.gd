@@ -293,8 +293,9 @@ func _draw_dive_hud() -> void:
 		var mins := int(floor(ox_sec / 60.0))
 		var secs := int(floor(fmod(ox_sec, 60.0)))
 		var time_str := "%02d:%02d" % [mins, secs]
-		var status_str := "CRITICAL — SURFACE NOW" if ox_pct <= 0.16 else ("LOW OXYGEN" if ox_pct <= 0.32 else ("TIGHT SQUEEZE" if _state.get("in_squeeze", false) else "O2  •  %.1f BAR" % press_bar))
-		_hud_layer.draw_string(_font, Vector2(mx + 14, my + 19), status_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, ox_col if (ox_pct <= 0.32 or _state.get("in_squeeze", false)) else dim)
+		var silt_amt: float = _state.get("silt_level", 0.0)
+		var status_str := "CRITICAL — SURFACE NOW" if ox_pct <= 0.16 else ("LOW OXYGEN" if ox_pct <= 0.32 else ("SILT-OUT • VISIBILITY LOW" if silt_amt > 0.38 else ("TIGHT SQUEEZE" if _state.get("in_squeeze", false) else "O2  •  %.1f BAR" % press_bar)))
+		_hud_layer.draw_string(_font, Vector2(mx + 14, my + 19), status_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, ox_col if (ox_pct <= 0.32 or _state.get("in_squeeze", false)) else (Color(0.88, 0.72, 0.42, 0.94) if silt_amt > 0.38 else dim))
 		var pct_str := "%s  •  %d%%" % [time_str, int(round(ox_pct * 100.0))]
 		var pw := _font.get_string_size(pct_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 		_hud_layer.draw_string(_font, Vector2(mx + mw - pw - 14, my + 19), pct_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ox_col)

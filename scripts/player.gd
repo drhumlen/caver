@@ -71,6 +71,17 @@ var _step_timer: float = 0.0
 var _o2_low_beep_timer: float = 0.0
 var _refill_sfx_done: bool = true
 var _cur_submerged: float = 0.0
+var silt_level: float = 0.0 # 0.0 = crystal clear, 1.0 = provoked heavy silt-out!
+var ambient_murk: float = 0.0 # Localized drifting cave mud/halocline fog
+
+# Natural passing murky / silt-prone cave pockets
+const MURK_ZONES := [
+	{"pos": Vector3(-16.5, -8.5, -14.8), "r": 7.5, "strength": 0.48},  # West Siphon bend
+	{"pos": Vector3(-2.5, -8.8, 0.8), "r": 6.5, "strength": 0.58},     # Serpent Squeeze
+	{"pos": Vector3(-28.5, -17.5, -35.8), "r": 9.5, "strength": 0.52}, # Column Hall floor silt
+	{"pos": Vector3(31.5, -15.5, -33.8), "r": 7.0, "strength": 0.55},  # Silt Corkscrew
+	{"pos": Vector3(-25.8, -29.8, -47.8), "r": 7.5, "strength": 0.45}, # Abyssal Chimney base
+]
 
 
 func setup(cave: CaveGenerator, guideline: GuidelineSystem, fx_material: ShaderMaterial, rescue: RescueMission = null) -> void:
@@ -172,35 +183,35 @@ func _setup_particles() -> void:
 	var soft_silt_tex := PropMeshes.make_soft_dot_texture(64, 0.08)
 	var fine_dot_tex := PropMeshes.make_soft_dot_texture(64, 0.24)
 
-	# 2. Soft round silt cloud kicked up near submerged rock floors
+	# 2. Thick billowing silt/mudder cloud provoked near floors/walls
 	_silt = GPUParticles3D.new()
 	_silt.emitting = false
-	_silt.amount = 28
-	_silt.lifetime = 3.2
+	_silt.amount = 64
+	_silt.lifetime = 4.6
 	_silt.local_coords = false
 	var sp := ParticleProcessMaterial.new()
 	sp.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	sp.emission_sphere_radius = 0.55
-	sp.direction = Vector3(0.0, 0.35, 0.0)
-	sp.spread = 75.0
-	sp.initial_velocity_min = 0.12
-	sp.initial_velocity_max = 0.42
-	sp.gravity = Vector3(0.0, -0.07, 0.0)
-	sp.scale_min = 0.55
-	sp.scale_max = 1.15
+	sp.emission_sphere_radius = 0.85
+	sp.direction = Vector3(0.0, 0.25, 0.0)
+	sp.spread = 110.0
+	sp.initial_velocity_min = 0.16
+	sp.initial_velocity_max = 0.65
+	sp.gravity = Vector3(0.0, -0.04, 0.0)
+	sp.scale_min = 0.8
+	sp.scale_max = 1.9
 	_silt.process_material = sp
 	var sq := QuadMesh.new()
-	sq.size = Vector2(0.28, 0.28)
+	sq.size = Vector2(0.75, 0.75)
 	var sm := StandardMaterial3D.new()
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	sm.albedo_texture = soft_silt_tex
-	sm.albedo_color = Color(0.42, 0.46, 0.48, 0.16)
+	sm.albedo_color = Color(0.28, 0.26, 0.18, 0.34)
 	sq.material = sm
 	_silt.draw_pass_1 = sq
 	add_child(_silt)
-	_silt.position = Vector3(0.0, -0.62, 0.0)
+	_silt.position = Vector3(0.0, -0.55, 0.0)
 
 	# 3. Rare fine-grained round marine snow / cave dust surrounding the diver
 	_marine_snow = GPUParticles3D.new()
@@ -471,12 +482,35 @@ func _physics_process(delta: float) -> void:
 		elif _bubble_timer < 1.3:
 			_bubbles.emitting = false
 
-		# Silt kick-up when swimming low over cave floor
+		# Localized passing mud/silt pockets + provoked silt-out when kicking near walls/floor!
+		var zone_murk := 0.0
+		for mz in MURK_ZONES:
+			var dist_mz: float = global_position.distance_to(mz["pos"])
+			var rad_mz: float = mz["r"]
+			if dist_mz < rad_mz:
+				var drift := 0.72 + 0.28 * sin(Time.get_ticks_msec() * 0.0005 + mz["pos"].x)
+				zone_murk = maxf(zone_murk, (1.0 - dist_mz / rad_mz) * mz["strength"] * drift)
+		ambient_murk = lerpf(ambient_murk, zone_murk, clampf(delta * 2.4, 0.0, 1.0))
+
 		var floor_dist := 99.0
-		var hit_d := _cave.sdf.ray_to_surface(global_position, Vector3.DOWN, 3.2, 0.3)
+		var hit_d := _cave.sdf.ray_to_surface(global_position, Vector3.DOWN, 3.6, 0.3)
 		if hit_d["hit"]:
 			floor_dist = hit_d["dist"]
-		_silt.emitting = floor_dist < 2.2 and velocity.length() > 1.1
+		var wall_clear := -_cave.sdf.evaluate(global_position)
+		var spd := velocity.length()
+		var near_surface := floor_dist < 2.8 or (wall_clear > 0.0 and wall_clear < 1.95)
+
+		if near_surface and spd > 0.95:
+			# Stir up mud faster when sprinting / kicking hard close to limestone & silt!
+			var provoke := clampf((spd - 0.7) / 5.0, 0.22, 1.5) * (1.85 if sprinting else 1.0)
+			if zone_murk > 0.05:
+				provoke *= 1.55
+			silt_level = minf(1.0, silt_level + provoke * 0.30 * delta)
+			_silt.emitting = true
+		else:
+			# Calm hovering slowly lets silt settle back down!
+			silt_level = maxf(0.0, silt_level - 0.11 * delta)
+			_silt.emitting = silt_level > 0.35 and spd > 0.6
 	else:
 		# Dry cavern exploration / walking on ledges
 		var fwd := -cam_basis.z
@@ -514,6 +548,8 @@ func _physics_process(delta: float) -> void:
 		spring_arm.spring_length = lerpf(spring_arm.spring_length, 3.55, delta * 3.0)
 		_bubbles.emitting = false
 		_silt.emitting = false
+		ambient_murk = lerpf(ambient_murk, 0.0, clampf(delta * 3.0, 0.0, 1.0))
+		silt_level = maxf(0.0, silt_level - 0.28 * delta)
 
 		if oxygen < MAX_OXYGEN:
 			oxygen = minf(MAX_OXYGEN, oxygen + 38.0 * delta)
@@ -575,11 +611,13 @@ func _physics_process(delta: float) -> void:
 		max_depth_reached = depth
 	if _fx_mat:
 		_cur_submerged = lerpf(_cur_submerged, 1.0 if cam_sub else 0.0, clampf(delta * 14.0, 0.0, 1.0))
+		var total_murk := clampf(ambient_murk * 0.65 + silt_level * 0.92, 0.0, 1.0) if cam_sub else 0.0
 		_fx_mat.set_shader_parameter("submerged", _cur_submerged)
 		_fx_mat.set_shader_parameter("depth_norm", clampf(depth / 34.0, 0.0, 1.0))
 		_fx_mat.set_shader_parameter("low_o2", low_o2)
 		_fx_mat.set_shader_parameter("splash_flash", _splash_flash)
 		_fx_mat.set_shader_parameter("blackout", _blackout)
+		_fx_mat.set_shader_parameter("silt_haze", total_murk)
 
 	var zone := _cave.sdf.get_zone_name(global_position)
 	var nearest := _cave.get_nearest_unactivated_beacon(global_position)
@@ -606,6 +644,7 @@ func _physics_process(delta: float) -> void:
 		"oxygen_sec": oxygen,
 		"pressure_bar": pressure_bar,
 		"in_squeeze": in_squeeze,
+		"silt_level": clampf(ambient_murk * 0.65 + silt_level * 0.92, 0.0, 1.0),
 		"mission": mission_info,
 		"depth": depth,
 		"elevation": elevation,

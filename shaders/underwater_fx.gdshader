@@ -6,6 +6,7 @@ uniform float depth_norm : hint_range(0.0, 1.0) = 0.0;
 uniform float low_o2 : hint_range(0.0, 1.0) = 0.0;
 uniform float splash_flash : hint_range(0.0, 1.0) = 0.0;
 uniform float blackout : hint_range(0.0, 1.0) = 0.0;
+uniform float silt_haze : hint_range(0.0, 1.0) = 0.0;
 
 void fragment() {
 	vec2 uv = SCREEN_UV;
@@ -40,6 +41,15 @@ void fragment() {
 
 	// Splash droplet sheen flash on crossing waterline
 	col = mix(col, vec3(0.65, 0.95, 1.0), splash_flash * 0.38);
+
+	// Murky silt-out mudder clouding vision when floor/walls are provoked!
+	if (silt_haze > 0.005) {
+		float swirl = 0.5 + 0.5 * sin(uv.x * 7.5 + TIME * 0.65 + sin(uv.y * 5.0 - TIME * 0.42) * 1.4);
+		float n_haze = 0.65 + 0.35 * sin(uv.y * 12.0 - TIME * 0.5 + uv.x * 4.0);
+		vec3 mud_col = mix(vec3(0.07, 0.08, 0.06), vec3(0.16, 0.14, 0.09), swirl * n_haze);
+		float haze_amt = silt_haze * (0.42 + 0.34 * swirl);
+		col = mix(col, mud_col, clamp(haze_amt, 0.0, 0.72));
+	}
 
 	// Low-oxygen warning pulse vignette
 	if (low_o2 > 0.01) {
