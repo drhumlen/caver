@@ -14,6 +14,7 @@ var activated_beacons: int = 0
 var _total_beacons: int = 0
 var _water_drops: Array[Node3D] = []
 var _beacon_rings: Array[Dictionary] = []
+var _fireflies: Array[Dictionary] = []
 var _time: float = 0.0
 
 
@@ -93,6 +94,7 @@ func build_world(seed_value: int = 1337) -> void:
 	_build_beacons()
 	_build_ambient_particles()
 	_build_ground_fog_banks(seed_value)
+	_build_cave_fireflies(seed_value)
 	_build_water_drips()
 	_build_initial_camp_flare()
 
@@ -689,6 +691,63 @@ func _build_ground_fog_banks(seed_val: int) -> void:
 		container.add_child(fv)
 
 
+func _build_cave_fireflies(seed_val: int) -> void:
+	"""Occasional warm softly blinking fireflies drifting strictly ABOVE water in dry caves."""
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val + 2027
+	var dot_tex := PropMeshes.make_soft_dot_texture(48, 0.32)
+
+	var spots := [
+		{"c": Vector3(0.0, 12.6, 25.0), "r": 7.5, "n": 6},  # Outside clearing under auroras
+		{"c": Vector3(0.0, 7.6, 15.0), "r": 3.5, "n": 3},   # Cave entrance slope
+		{"c": Vector3(0.0, 3.2, 8.8), "r": 4.2, "n": 3},    # Cenote dry alcove
+		{"c": Vector3(22.0, 5.5, -5.0), "r": 5.8, "n": 4},  # Echoing Arch dry gallery
+		{"c": Vector3(24.0, 3.8, -31.8), "r": 6.5, "n": 4}, # Crystal Cathedral air dome
+	]
+
+	var container := Node3D.new()
+	container.name = "CaveFireflies"
+	add_child(container)
+
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(0.11, 0.11)
+
+	for s in spots:
+		var c: Vector3 = s["c"]
+		var rad: float = s["r"]
+		for _i in range(s["n"]):
+			var pos := c + Vector3(rng.randf_range(-rad, rad), rng.randf_range(-0.6, 1.8), rng.randf_range(-rad, rad))
+			# Keep strictly above water and inside open space!
+			if pos.y < CaveSDF.WATER_LEVEL + 0.9 or sdf.evaluate(pos) >= -0.35:
+				continue
+
+			var col := Color(0.92, 0.98, 0.42) if rng.randf() < 0.6 else Color(1.0, 0.78, 0.32)
+			var mat := StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			mat.albedo_texture = dot_tex
+			mat.albedo_color = Color(col.r, col.g, col.b, 0.0)
+
+			var mi := MeshInstance3D.new()
+			mi.mesh = mesh
+			mi.material_override = mat
+			mi.position = pos
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			container.add_child(mi)
+
+			_fireflies.append({
+				"node": mi,
+				"mat": mat,
+				"col": col,
+				"origin": pos,
+				"phase": rng.randf_range(0.0, TAU),
+				"blink_spd": rng.randf_range(0.32, 0.68),
+				"drift_r": rng.randf_range(0.45, 1.15),
+			})
+
+
 func _build_water_drips() -> void:
 	var drop_mat := StandardMaterial3D.new()
 	drop_mat.albedo_color = Color(0.75, 0.94, 1.0, 0.72)
@@ -734,6 +793,23 @@ func _process(delta: float) -> void:
 		ring.position.y = core.position.y
 		ring.rotation.x = sin(_time * 0.9 * spd + ph) * 0.65
 		ring.rotation.y += delta * 1.5 * spd
+
+	# Animate occasional glowing fireflies drifting & blinking softly above water
+	for ff in _fireflies:
+		var ph: float = ff["phase"]
+		var node: Node3D = ff["node"]
+		var origin: Vector3 = ff["origin"]
+		var dr: float = ff["drift_r"]
+		node.position = origin + Vector3(
+			sin(_time * 0.42 + ph) * dr,
+			sin(_time * 0.65 + ph * 1.3) * 0.35,
+			cos(_time * 0.38 + ph * 0.8) * dr
+		)
+		# Soft organic blink: dark most of the time, glows warmly briefly!
+		var wave := sin(_time * ff["blink_spd"] + ph)
+		var glow := pow(maxf(wave, 0.0), 4.0) * 0.92
+		var col: Color = ff["col"]
+		(ff["mat"] as StandardMaterial3D).albedo_color = Color(col.r, col.g, col.b, glow)
 
 	# Animate falling cave ceiling water drops
 	for d in _water_drops:

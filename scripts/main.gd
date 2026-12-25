@@ -120,20 +120,18 @@ func _setup_environment() -> void:
 	_world_env.name = "WorldEnvironment"
 	_env = Environment.new()
 
-	# Borderline pitch-black sky & void — only dropped glowsticks carve pools of light
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.001, 0.004, 0.012)
-	sky_mat.sky_horizon_color = Color(0.010, 0.028, 0.048)
-	sky_mat.ground_bottom_color = Color(0.0, 0.0, 0.0)
-	sky_mat.ground_horizon_color = Color(0.001, 0.004, 0.008)
+	# Starlight sky with flowing emerald/cyan/violet auroras illuminating the outside clearing!
+	var sky_mat := ShaderMaterial.new()
+	sky_mat.shader = load("res://shaders/aurora_sky.gdshader") as Shader
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_256
 
 	_env.background_mode = Environment.BG_SKY
 	_env.sky = sky
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color(0.0, 0.0, 0.0)
-	_env.ambient_light_energy = 0.0
+	_env.ambient_light_color = Color(0.16, 0.36, 0.42)
+	_env.ambient_light_energy = 0.22
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 
 	# Film-grade ACES tonemapping + true blacks + luminous glowstick bloom
@@ -151,17 +149,19 @@ func _setup_environment() -> void:
 	_env.ssao_intensity = 2.6
 	_env.ssao_power = 1.8
 
-	# Pure abyssal darkness fog — glowsticks bloom beautifully inside the mist
+	# Outside starlight/aurora fog at spawn; smoothly transitions to pure abyssal darkness inside
 	_env.fog_enabled = true
 	_env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	_env.fog_light_color = Color(0.0, 0.001, 0.003)
-	_env.fog_density = 0.032
+	_env.fog_light_color = Color(0.018, 0.052, 0.068)
+	_env.fog_density = 0.010
+	_env.fog_sky_affect = 0.0
 
 	_env.volumetric_fog_enabled = true
-	_env.volumetric_fog_density = 0.024
+	_env.volumetric_fog_density = 0.014
 	_env.volumetric_fog_albedo = Color(0.06, 0.18, 0.26)
 	_env.volumetric_fog_anisotropy = 0.65
 	_env.volumetric_fog_length = 38.0
+	_env.volumetric_fog_sky_affect = 0.0
 
 	_world_env.environment = _env
 	add_child(_world_env)
@@ -170,8 +170,8 @@ func _setup_environment() -> void:
 func _setup_sunlight() -> void:
 	_sun = DirectionalLight3D.new()
 	_sun.name = "CenoteSun"
-	_sun.light_color = Color(0.50, 0.64, 0.80)
-	_sun.light_energy = 0.28
+	_sun.light_color = Color(0.56, 0.88, 0.84)
+	_sun.light_energy = 0.64
 	_sun.shadow_enabled = true
 	_sun.directional_shadow_max_distance = 72.0
 	_sun.rotation_degrees = Vector3(-74.0, -24.0, 0.0)
@@ -225,10 +225,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	if not _playing:
-		# Gentle cinematic 3rd-person orbit framing our diver at the cenote rim!
+		# Gentle cinematic 3rd-person orbit framing our diver, cave mouth, and aurora sky!
 		_preview_time += delta
-		_player.camera_rig.rotation = Vector3(-0.24 + sin(_preview_time * 0.22) * 0.04, sin(_preview_time * 0.30) * 0.32, 0.0)
-		_player.spring_arm.spring_length = 3.8
+		_player.camera_rig.rotation = Vector3(0.11 + sin(_preview_time * 0.22) * 0.025, sin(_preview_time * 0.30) * 0.24, 0.0)
+		_player.spring_arm.spring_length = 4.6
 		return
 
 	# Dynamically shift fog & ambient between serene dry cave air and dark glowing underwater depths
@@ -245,6 +245,7 @@ func _process(delta: float) -> void:
 	var target_fog_dens: float
 	var target_vol_dens: float
 	var target_amb: float
+	var target_sky_fog: float
 	if sub:
 		var murk := clampf(_player.ambient_murk * 0.65 + _player.silt_level * 0.92, 0.0, 1.0)
 		var shallow := Color(0.001, 0.006, 0.012)
@@ -255,25 +256,29 @@ func _process(delta: float) -> void:
 		target_fog_dens = lerpf(0.044, 0.058, depth_norm) + murk * 0.065
 		target_vol_dens = lerpf(0.030, 0.040, depth_norm) + murk * 0.045
 		target_amb = 0.0
+		target_sky_fog = 1.0
 		# Classic headlamp backscatter shimmer inside thick murky silt
 		if _player.diver.beam_cone.visible:
 			var cm := _player.diver.beam_cone.material_override as ShaderMaterial
 			cm.set_shader_parameter("intensity", lerpf(0.20, 0.36, murk))
 	else:
-		# Subtle moonlit outside clearing -> pitch-black cave interior!
+		# Starlight & aurora-lit outside clearing fading cleanly to pitch black inside the cave!
 		var near_outside := clampf(1.0 - Vector2(_player.global_position.x, _player.global_position.z - 27.5).length() / 16.0, 0.0, 1.0)
-		var near_cenote := clampf(1.0 - Vector2(_player.global_position.x, _player.global_position.z).length() / 16.0, 0.0, 1.0)
-		var open_sky := maxf(near_outside, near_cenote * 0.55)
-		target_fog_col = Color(0.0, 0.0, 0.0).lerp(Color(0.006, 0.014, 0.028), open_sky)
-		target_fog_dens = lerpf(0.034, 0.016, open_sky)
-		target_vol_dens = lerpf(0.022, 0.026, open_sky)
-		target_amb = lerpf(0.0, 0.045, near_outside)
+		var near_cenote := clampf(1.0 - Vector2(_player.global_position.x, _player.global_position.z).length() / 14.0, 0.0, 1.0)
+		var open_sky := maxf(near_outside, near_cenote * 0.45)
+		target_fog_col = Color(0.0, 0.0, 0.0).lerp(Color(0.018, 0.052, 0.068), open_sky)
+		target_fog_dens = lerpf(0.034, 0.010, open_sky)
+		target_vol_dens = lerpf(0.022, 0.014, open_sky)
+		target_amb = lerpf(0.0, 0.22, near_outside) + near_cenote * 0.03
+		target_sky_fog = 0.0
 
 	var k := clampf(delta * 4.5, 0.0, 1.0)
 	_env.fog_light_color = _env.fog_light_color.lerp(target_fog_col, k)
 	_env.fog_density = lerpf(_env.fog_density, target_fog_dens, k)
 	_env.volumetric_fog_density = lerpf(_env.volumetric_fog_density, target_vol_dens, k)
 	_env.ambient_light_energy = lerpf(_env.ambient_light_energy, target_amb, k)
+	_env.fog_sky_affect = lerpf(_env.fog_sky_affect, target_sky_fog, k)
+	_env.volumetric_fog_sky_affect = lerpf(_env.volumetric_fog_sky_affect, target_sky_fog, k)
 
 
 func _on_player_state(info: Dictionary) -> void:

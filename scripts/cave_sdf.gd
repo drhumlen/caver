@@ -137,12 +137,12 @@ func _add_solid_ellipsoid(center: Vector3, radii: Vector3, smooth_k: float = 1.6
 
 func _build_layout() -> void:
 	# === 0. OUTSIDE KARST CLEARING & DESCENDING CAVE ENTRANCE ===
-	# Open-sky rocky basin outside the cave mouth (goal: rescue diver & return OUTSIDE!)
-	_add_chamber(Vector3(0.0, 19.5, 28.0), Vector3(14.0, 12.5, 11.5), 3.6)
-	# Break clearing cleanly straight out through the sky roof
-	_add_tunnel(Vector3(0.0, 15.0, 28.0), Vector3(0.0, 34.0, 28.0), 13.5, 15.0, 3.0)
+	# Wide open-sky rocky basin so stars & flowing auroras frame the cave mouth!
+	_add_chamber(Vector3(0.0, 21.0, 29.0), Vector3(19.5, 16.0, 15.0), 4.0)
+	# Break clearing cleanly straight out through the sky roof & south/east/west rims
+	_add_tunnel(Vector3(0.0, 14.0, 29.5), Vector3(0.0, 36.0, 30.5), 18.0, 22.0, 3.2)
 	# Solid gentle outside ground shelf around Y=9.8 so spawn is open & flat
-	_add_solid_ellipsoid(Vector3(0.0, 7.2, 28.5), Vector3(15.5, 3.0, 12.0), 1.8)
+	_add_solid_ellipsoid(Vector3(0.0, 7.2, 28.5), Vector3(18.5, 3.0, 13.5), 1.8)
 	# Dramatic wide rocky cave opening descending smoothly down to the Cenote ledge!
 	_add_chain(
 		[
@@ -497,10 +497,10 @@ func _eval_carve_sdf(p: Vector3) -> float:
 
 func evaluate(p: Vector3) -> float:
 	"""Evaluate exact cave SDF at world position p (<0 open, >0 solid)."""
-	# Keep outer shell solidly sealed except the cenote skylight & outside clearing!
+	# Keep outer shell solidly sealed except the cenote skylight & wide outside clearing!
 	var skylight_dist := Vector2(p.x, p.z + 2.2).length()
-	var outside_dist := Vector2(p.x, p.z - 28.0).length()
-	if p.y > BOUNDS_MAX.y - 2.0 and skylight_dist > 8.5 and outside_dist > 14.5:
+	var outside_dist := Vector2(p.x, p.z - 29.0).length()
+	if p.y > BOUNDS_MAX.y - 2.0 and skylight_dist > 8.5 and outside_dist > 22.0:
 		return 4.0
 
 	# Domain warp for organic meandering karst walls
