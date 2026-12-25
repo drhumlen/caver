@@ -7,6 +7,10 @@ uniform float low_o2 : hint_range(0.0, 1.0) = 0.0;
 uniform float splash_flash : hint_range(0.0, 1.0) = 0.0;
 uniform float blackout : hint_range(0.0, 1.0) = 0.0;
 uniform float silt_haze : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 tint_shallow : source_color = vec3(0.58, 0.96, 1.0);
+uniform vec3 tint_mid : source_color = vec3(0.28, 0.68, 0.94);
+uniform vec3 tint_deep : source_color = vec3(0.16, 0.34, 0.64);
+uniform vec3 silt_tint_fx : source_color = vec3(0.08, 0.08, 0.06);
 
 void fragment() {
 	vec2 uv = SCREEN_UV;
@@ -23,13 +27,10 @@ void fragment() {
 	vec3 col = texture(screen_tex, uv).rgb;
 
 	if (submerged > 0.001) {
-		// Depth-based color absorption: shallow turquoise -> deep cobalt -> abyssal indigo
-		vec3 shallow_abs = vec3(0.58, 0.96, 1.0);
-		vec3 mid_abs = vec3(0.28, 0.68, 0.94);
-		vec3 deep_abs = vec3(0.16, 0.34, 0.64);
+		// Depth-based color absorption driven by cave theme
 		vec3 abs_col = depth_norm < 0.5
-			? mix(shallow_abs, mid_abs, depth_norm * 2.0)
-			: mix(mid_abs, deep_abs, (depth_norm - 0.5) * 2.0);
+			? mix(tint_shallow, tint_mid, depth_norm * 2.0)
+			: mix(tint_mid, tint_deep, (depth_norm - 0.5) * 2.0);
 		col *= mix(vec3(1.0), abs_col, submerged * (0.42 + 0.32 * depth_norm));
 
 		// Pressure-tightening mask vignette that closes in subtly as depth climbs!
@@ -45,7 +46,7 @@ void fragment() {
 	// Very faint subtle softness only at peak silt-out; primary effect is real 3D volumetric fog & particles!
 	if (silt_haze > 0.65) {
 		float edge_silt = smoothstep(0.65, 1.0, silt_haze) * 0.14;
-		col = mix(col, vec3(0.08, 0.08, 0.06), edge_silt);
+		col = mix(col, silt_tint_fx, edge_silt);
 	}
 
 	// Low-oxygen warning pulse vignette

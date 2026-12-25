@@ -8,6 +8,7 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_linear_mipmap;
 uniform vec3 shallow_color : source_color = vec3(0.015, 0.08, 0.11);
 uniform vec3 deep_color : source_color = vec3(0.002, 0.012, 0.024);
 uniform vec3 sky_window_color : source_color = vec3(0.08, 0.22, 0.30);
+uniform float absorb_rate = 0.24;
 uniform float wave_speed = 0.035;
 uniform float wave_scale = 0.16;
 uniform vec3 cenote_center = vec3(0.0, 0.0, 0.0);
@@ -53,7 +54,7 @@ void fragment() {
 		vec4 view_pos = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
 		view_pos.xyz /= view_pos.w;
 		float water_depth = max(-view_pos.z + VERTEX.z, 0.0);
-		float absorb = 1.0 - exp(-water_depth * 0.24);
+		float absorb = 1.0 - exp(-water_depth * absorb_rate);
 
 		vec3 tint = mix(shallow_color, deep_color, clamp(absorb, 0.0, 1.0));
 		tint *= mix(0.08, 0.45, sun_factor);

@@ -6,6 +6,7 @@ extends Node3D
 signal beacon_activated(count: int, total: int, beacon_name: String)
 
 var sdf: CaveSDF
+var theme: CaveTheme
 var cave_material: ShaderMaterial
 var water_material: ShaderMaterial
 var beacon_nodes: Array[Dictionary] = []
@@ -20,7 +21,11 @@ var _time: float = 0.0
 
 func build_world(seed_value: int = 1337) -> void:
 	sdf = CaveSDF.new(seed_value)
+	theme = CaveTheme.from_seed(seed_value)
 	var t0 := Time.get_ticks_msec()
+	print("Cave biome theme: %s (clarity=%.2f, snow=%.2f, shimmer=%.2f/pat%d)" % [
+		theme.display_name, theme.water_clarity, theme.snow_amount, theme.shimmer_strength, theme.shimmer_pattern
+	])
 
 	# 1. Load generated seamless PBR textures
 	var tex_alb := load("res://assets/textures/limestone_albedo.png") as Texture2D
@@ -44,6 +49,17 @@ func build_world(seed_value: int = 1337) -> void:
 	cave_material.set_shader_parameter("bio_center", CaveSDF.BIO_CENTER)
 	cave_material.set_shader_parameter("crystal_center", CaveSDF.CRYSTAL_CENTER)
 	cave_material.set_shader_parameter("vault_center", CaveSDF.VAULT_CENTER)
+	cave_material.set_shader_parameter("rock_tint", theme.rock_tint)
+	cave_material.set_shader_parameter("moss_amount", theme.moss_amount)
+	cave_material.set_shader_parameter("snow_amount", theme.snow_amount)
+	cave_material.set_shader_parameter("ice_amount", theme.ice_amount)
+	cave_material.set_shader_parameter("silt_tint", theme.silt_tint)
+	cave_material.set_shader_parameter("shimmer_strength", theme.shimmer_strength)
+	cave_material.set_shader_parameter("shimmer_pattern", theme.shimmer_pattern)
+	cave_material.set_shader_parameter("shimmer_color_a", theme.shimmer_color_a)
+	cave_material.set_shader_parameter("shimmer_color_b", theme.shimmer_color_b)
+	cave_material.set_shader_parameter("shimmer_scale", theme.shimmer_scale)
+	cave_material.set_shader_parameter("shimmer_seed", theme.shimmer_seed)
 
 	# 3. Generate organic cave mesh via Smooth Surface Nets
 	var cave_mesh := CaveMesher.build_cave_mesh(sdf, 1.38, 8)
@@ -67,6 +83,9 @@ func build_world(seed_value: int = 1337) -> void:
 	water_material.shader = load("res://shaders/water_surface.gdshader") as Shader
 	water_material.set_shader_parameter("water_normal", tex_wnrm)
 	water_material.set_shader_parameter("cenote_center", Vector3(0.0, 0.0, 0.0))
+	water_material.set_shader_parameter("shallow_color", theme.water_shallow)
+	water_material.set_shader_parameter("deep_color", theme.water_deep)
+	water_material.set_shader_parameter("absorb_rate", theme.water_absorb)
 
 	var water_mesh := PlaneMesh.new()
 	water_mesh.size = Vector2(106.0, 96.0)
@@ -85,6 +104,7 @@ func build_world(seed_value: int = 1337) -> void:
 
 	# 6. Procedural dressing (all raycast-anchored to real SDF rock!)
 	_build_cenote_vines(seed_value)
+	_build_icicles(seed_value)
 	_build_speleothems(seed_value)
 	_build_crystals(tex_cnrm, seed_value)
 	_build_bio_flora(seed_value)
@@ -93,6 +113,7 @@ func build_world(seed_value: int = 1337) -> void:
 	_build_biome_lights()
 	_build_beacons()
 	_build_ambient_particles()
+	_build_snow_particles()
 	_build_ground_fog_banks(seed_value)
 	_build_cave_fireflies(seed_value)
 	_build_water_drips()
@@ -146,15 +167,18 @@ func _build_god_rays() -> void:
 
 
 func _build_cenote_vines(seed_val: int) -> void:
+	if theme.vine_mult <= 0.05:
+		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_val + 17
 
 	var vine_mat := StandardMaterial3D.new()
-	vine_mat.albedo_color = Color(0.13, 0.28, 0.11)
+	vine_mat.albedo_color = Color(0.11, 0.28, 0.10) if theme.moss_amount > 0.5 else Color(0.16, 0.22, 0.12)
 	vine_mat.roughness = 0.85
 	vine_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 
-	for i in range(28):
+	var count := int(round(28.0 * theme.vine_mult))
+	for i in range(count):
 		var ang := rng.randf_range(0.0, TAU)
 		var rad := rng.randf_range(5.4, 8.2)
 		var origin := Vector3(cos(ang) * rad, 14.5 + rng.randf_range(-2.0, 2.5), -1.8 + sin(ang) * rad)
@@ -168,6 +192,96 @@ func _build_cenote_vines(seed_val: int) -> void:
 		mi.position = pos
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
+
+
+func _build_icicles(seed_val: int) -> void:
+	"""Hanging glossy translucent glacial icicles across cave mouth & cold vaults."""
+	if theme.ice_amount < 0.35:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val + 313
+
+	var ice_mat := StandardMaterial3D.new()
+	ice_mat.albedo_color = Color(0.74, 0.90, 1.0, 0.78)
+	ice_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ice_mat.roughness = 0.07
+	ice_mat.metallic = 0.12
+	ice_mat.clearcoat_enabled = true
+	ice_mat.clearcoat = 1.0
+	ice_mat.clearcoat_roughness = 0.04
+
+	var icicle_meshes: Array[ArrayMesh] = []
+	for k in range(4):
+		icicle_meshes.append(PropMeshes.make_stalactite(rng.randf_range(1.4, 3.6), rng.randf_range(0.11, 0.24), 7, 5, seed_val + 640 + k * 29))
+
+	var container := Node3D.new()
+	container.name = "GlacialIcicles"
+	add_child(container)
+
+	var zones := [
+		{"c": Vector3(0.0, 13.8, 22.8), "r": 5.2, "n": 24}, # Cave entrance arch curtain!
+		{"c": Vector3(0.0, 11.2, 18.0), "r": 4.2, "n": 18}, # Entrance descending mouth
+		{"c": Vector3(0.0, 5.5, 9.2), "r": 7.0, "n": 22},   # Cenote ledge ceiling
+		{"c": Vector3(22.0, 5.8, -5.0), "r": 7.5, "n": 22}, # Echoing Arch ceiling
+		{"c": Vector3(-8.0, 3.2, -22.0), "r": 5.2, "n": 16},# Breathing Dome ceiling
+	]
+	for z in zones:
+		var c: Vector3 = z["c"]
+		var rad: float = z["r"]
+		for _i in range(z["n"]):
+			var p := c + Vector3(rng.randf_range(-rad, rad), rng.randf_range(-1.0, 1.5), rng.randf_range(-rad * 0.65, rad * 0.65))
+			if sdf.evaluate(p) >= -0.35:
+				continue
+			var hit := sdf.ray_to_surface(p, Vector3.UP, 14.0, 0.35)
+			if hit["hit"] and hit["normal"].y < -0.32 and hit["pos"].y > CaveSDF.WATER_LEVEL + 1.0:
+				var mi := MeshInstance3D.new()
+				mi.mesh = icicle_meshes[rng.randi() % icicle_meshes.size()]
+				mi.material_override = ice_mat
+				mi.position = hit["pos"] + Vector3(0.0, 0.22, 0.0)
+				mi.rotation = Vector3(PI, rng.randf_range(0.0, TAU), rng.randf_range(-0.04, 0.04))
+				var sc := rng.randf_range(0.55, 1.45)
+				mi.scale = Vector3(sc * 0.85, sc * rng.randf_range(0.9, 1.5), sc * 0.85)
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				container.add_child(mi)
+
+
+func _build_snow_particles() -> void:
+	"""Gentle drifting snow flurries outside the cave mouth and inside the cenote skylight."""
+	if theme.snow_amount < 0.35:
+		return
+	var dot_tex := PropMeshes.make_soft_dot_texture(48, 0.28)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.085, 0.085)
+	var qmat := StandardMaterial3D.new()
+	qmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	qmat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	qmat.albedo_texture = dot_tex
+	qmat.albedo_color = Color(0.86, 0.94, 1.0, 0.72)
+	quad.material = qmat
+
+	var spots := [
+		{"name": "OutsideSnow", "pos": Vector3(0.0, 18.0, 27.0), "ext": Vector3(13.0, 6.5, 9.5), "amt": 140},
+		{"name": "CenoteSnow", "pos": Vector3(0.0, 10.5, -1.2), "ext": Vector3(6.8, 9.5, 6.8), "amt": 85},
+	]
+	for sp in spots:
+		var pts := GPUParticles3D.new()
+		pts.name = sp["name"]
+		pts.position = sp["pos"]
+		pts.amount = sp["amt"]
+		pts.lifetime = 7.5
+		var pmat := ParticleProcessMaterial.new()
+		pmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		pmat.emission_box_extents = sp["ext"]
+		pmat.direction = Vector3(0.18, -1.0, 0.12)
+		pmat.spread = 22.0
+		pmat.initial_velocity_min = 0.55
+		pmat.initial_velocity_max = 1.25
+		pmat.gravity = Vector3(0.0, -0.18, 0.0)
+		pmat.scale_min = 0.45
+		pmat.scale_max = 1.25
+		pts.process_material = pmat
+		pts.draw_pass_1 = quad
+		add_child(pts)
 
 
 func _build_speleothems(seed_val: int) -> void:
@@ -681,8 +795,8 @@ func _build_ground_fog_banks(seed_val: int) -> void:
 		fv.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
 
 		var fmat := FogMaterial.new()
-		fmat.density = bd["dens"]
-		fmat.albedo = Color(0.24, 0.23, 0.17)
+		fmat.density = float(bd["dens"]) * theme.fog_bank_mult
+		fmat.albedo = theme.fog_bank_color
 		fmat.emission = Color(0.0, 0.0, 0.0)
 		fmat.height_falloff = 1.6 # Hugs the floor like low ground fog!
 		fmat.edge_fade = 0.65
@@ -715,13 +829,14 @@ func _build_cave_fireflies(seed_val: int) -> void:
 	for s in spots:
 		var c: Vector3 = s["c"]
 		var rad: float = s["r"]
-		for _i in range(s["n"]):
+		var ff_count := maxi(0, int(round(float(s["n"]) * theme.firefly_mult)))
+		for _i in range(ff_count):
 			var pos := c + Vector3(rng.randf_range(-rad, rad), rng.randf_range(-0.6, 1.8), rng.randf_range(-rad, rad))
 			# Keep strictly above water and inside open space!
 			if pos.y < CaveSDF.WATER_LEVEL + 0.9 or sdf.evaluate(pos) >= -0.35:
 				continue
 
-			var col := Color(0.92, 0.98, 0.42) if rng.randf() < 0.6 else Color(1.0, 0.78, 0.32)
+			var col := theme.firefly_color_a if rng.randf() < 0.6 else theme.firefly_color_b
 			var mat := StandardMaterial3D.new()
 			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

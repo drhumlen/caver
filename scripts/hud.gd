@@ -111,12 +111,13 @@ func set_mode(playing: bool, paused: bool) -> void:
 		_hud_layer.queue_redraw()
 
 
-func set_seed_label(seed_val: int) -> void:
+func set_seed_label(seed_val: int, theme_name: String = "") -> void:
 	_seed_value = seed_val
+	var suffix := ("  ·  %s" % theme_name) if theme_name != "" else ""
 	if _seed_label:
-		_seed_label.text = "SEED %d" % seed_val
+		_seed_label.text = "SEED %d%s" % [seed_val, suffix]
 	if _pause_seed_label:
-		_pause_seed_label.text = "SEED %d  ·  --seed=<value>" % seed_val
+		_pause_seed_label.text = "SEED %d%s  ·  --seed=<value>" % [seed_val, suffix]
 
 
 func update_state(info: Dictionary) -> void:

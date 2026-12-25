@@ -62,6 +62,7 @@ func _ready() -> void:
 	add_child(_cave)
 	_cave.build_world(cave_seed)
 	_cave.beacon_activated.connect(_on_beacon_activated)
+	_apply_theme_environment(_cave.theme)
 
 	# Post-FX fullscreen underwater tint / optical distortion / O2 vignette
 	var fx_layer := CanvasLayer.new()
@@ -69,6 +70,10 @@ func _ready() -> void:
 	add_child(fx_layer)
 	_fx_mat = ShaderMaterial.new()
 	_fx_mat.shader = load("res://shaders/underwater_fx.gdshader") as Shader
+	_fx_mat.set_shader_parameter("tint_shallow", _cave.theme.fx_shallow)
+	_fx_mat.set_shader_parameter("tint_mid", _cave.theme.fx_mid)
+	_fx_mat.set_shader_parameter("tint_deep", _cave.theme.fx_deep)
+	_fx_mat.set_shader_parameter("silt_tint_fx", _cave.theme.fx_silt)
 	var fx_rect := ColorRect.new()
 	fx_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fx_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -109,7 +114,7 @@ func _ready() -> void:
 	add_child(hud_layer)
 	_hud = DiveHUD.new()
 	hud_layer.add_child(_hud)
-	_hud.set_seed_label(cave_seed)
+	_hud.set_seed_label(cave_seed, _cave.theme.display_name)
 	_hud.start_requested.connect(_start_game)
 	_hud.resume_requested.connect(_resume_game)
 	_hud.set_mode(false, false)
@@ -178,6 +183,21 @@ func _setup_sunlight() -> void:
 	add_child(_sun)
 
 
+func _apply_theme_environment(t: CaveTheme) -> void:
+	var sky_mat := _env.sky.sky_material as ShaderMaterial
+	if sky_mat:
+		sky_mat.set_shader_parameter("zenith_color", t.zenith_color)
+		sky_mat.set_shader_parameter("horizon_color", t.horizon_color)
+		sky_mat.set_shader_parameter("aurora_a", t.aurora_a)
+		sky_mat.set_shader_parameter("aurora_b", t.aurora_b)
+		sky_mat.set_shader_parameter("aurora_c", t.aurora_c)
+	_env.ambient_light_color = t.ambient_color
+	_env.ambient_light_energy = t.ambient_energy
+	_env.fog_light_color = t.outside_fog_color
+	_sun.light_color = t.sun_color
+	_sun.light_energy = t.sun_energy
+
+
 func _start_game() -> void:
 	_playing = true
 	_paused = false
@@ -186,7 +206,7 @@ func _start_game() -> void:
 	_player.reset_camera_for_play()
 	_hud.set_mode(true, false)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	_hud.show_toast("SEARCH & RESCUE  •  FOLLOW THE RED FLARES INTO THE ABYSS", Color(1.0, 0.36, 0.28), 5.5)
+	_hud.show_toast("%s  •  FOLLOW THE RED FLARES INTO THE ABYSS" % _cave.theme.display_name, Color(1.0, 0.36, 0.28), 5.5)
 
 
 func _resume_game() -> void:
@@ -247,14 +267,15 @@ func _process(delta: float) -> void:
 	var target_amb: float
 	var target_sky_fog: float
 	if sub:
+		var t := _cave.theme
 		var murk := clampf(_player.ambient_murk * 0.65 + _player.silt_level * 0.92, 0.0, 1.0)
-		var shallow := Color(0.001, 0.006, 0.012)
-		var deep := Color(0.0, 0.0, 0.002)
-		var mud_fog := Color(0.028, 0.024, 0.014)
+		var shallow := t.fog_shallow
+		var deep := t.fog_deep
+		var mud_fog := t.mud_fog_color
 		target_fog_col = shallow.lerp(deep, depth_norm).lerp(mud_fog, murk * 0.72)
-		# Let 3D ground-hugging FogVolumes & silt particles drive the murk instead of flat screen haze
-		target_fog_dens = lerpf(0.044, 0.058, depth_norm) + murk * 0.065
-		target_vol_dens = lerpf(0.030, 0.040, depth_norm) + murk * 0.045
+		# Water clarity & silt murk driven directly by cave theme!
+		target_fog_dens = lerpf(0.044, 0.058, depth_norm) * t.fog_density_mult + murk * 0.065
+		target_vol_dens = lerpf(0.030, 0.040, depth_norm) * t.vol_fog_mult + murk * 0.045
 		target_amb = 0.0
 		target_sky_fog = 1.0
 		# Classic headlamp backscatter shimmer inside thick murky silt
@@ -262,14 +283,15 @@ func _process(delta: float) -> void:
 			var cm := _player.diver.beam_cone.material_override as ShaderMaterial
 			cm.set_shader_parameter("intensity", lerpf(0.20, 0.36, murk))
 	else:
-		# Starlight & aurora-lit outside clearing fading cleanly to pitch black inside the cave!
+		# Theme-tinted starlight & aurora clearing fading cleanly to pitch black inside the cave!
+		var t := _cave.theme
 		var near_outside := clampf(1.0 - Vector2(_player.global_position.x, _player.global_position.z - 27.5).length() / 16.0, 0.0, 1.0)
 		var near_cenote := clampf(1.0 - Vector2(_player.global_position.x, _player.global_position.z).length() / 14.0, 0.0, 1.0)
 		var open_sky := maxf(near_outside, near_cenote * 0.45)
-		target_fog_col = Color(0.0, 0.0, 0.0).lerp(Color(0.018, 0.052, 0.068), open_sky)
+		target_fog_col = Color(0.0, 0.0, 0.0).lerp(t.outside_fog_color, open_sky)
 		target_fog_dens = lerpf(0.034, 0.010, open_sky)
 		target_vol_dens = lerpf(0.022, 0.014, open_sky)
-		target_amb = lerpf(0.0, 0.22, near_outside) + near_cenote * 0.03
+		target_amb = lerpf(0.0, t.ambient_energy, near_outside) + near_cenote * 0.03
 		target_sky_fog = 0.0
 
 	var k := clampf(delta * 4.5, 0.0, 1.0)
