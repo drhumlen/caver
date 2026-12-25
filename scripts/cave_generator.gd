@@ -415,7 +415,8 @@ func _build_underwater_corals(seed_val: int) -> void:
 		{"c": Vector3(36.8, -15.8, -11.2), "r": 7.8, "n": 14, "pal": [3, 1]},     # Amber Vault only
 	]
 
-	var light_budget := 4
+	# Corals are purely light-reactive (zero self-glow OmniLight3D)
+	var light_budget := 0
 	for z in coral_zones:
 		var c: Vector3 = z["c"]
 		var rad: float = z["r"]
@@ -464,26 +465,9 @@ func _build_underwater_corals(seed_val: int) -> void:
 
 
 func _build_biome_lights() -> void:
-	# Borderline pitch-dark abyss: only ghostly sub-threshold whispers at landmark hearts
-	# so thrown glowsticks are the true way to see and navigate the cave system.
-	var lights := [
-		{"pos": Vector3(0.0, 2.2, -1.2), "col": Color(0.18, 0.45, 0.65), "energy": 0.18, "range": 9.0},
-		{"pos": Vector3(-28.0, -10.5, -35.0), "col": Color(0.06, 0.22, 0.45), "energy": 0.08, "range": 7.0},
-		{"pos": Vector3(-8.0, -29.0, -51.5), "col": Color(0.04, 0.55, 0.52), "energy": 0.14, "range": 7.5},
-		{"pos": Vector3(24.0, 3.8, -32.0), "col": Color(0.55, 0.22, 0.85), "energy": 0.16, "range": 8.0},
-		{"pos": Vector3(37.2, -14.2, -10.8), "col": Color(0.95, 0.48, 0.14), "energy": 0.14, "range": 7.0},
-	]
-	for i in range(lights.size()):
-		var spec: Dictionary = lights[i]
-		var l := OmniLight3D.new()
-		l.name = "BiomeLight_%d" % i
-		l.position = spec["pos"]
-		l.light_color = spec["col"]
-		l.light_energy = spec["energy"]
-		l.omni_range = spec["range"]
-		l.omni_attenuation = 1.35
-		l.shadow_enabled = false
-		add_child(l)
+	# Zero ambient underwater glow lights — all natural underwater life, crystals,
+	# and rock shine exclusively when lit by the diver's headlamp or glowsticks!
+	pass
 
 
 func _build_beacons() -> void:
@@ -508,9 +492,13 @@ func _build_beacons() -> void:
 
 		var mat_core := StandardMaterial3D.new()
 		mat_core.albedo_color = col
-		mat_core.emission_enabled = true
+		mat_core.metallic = 0.88
+		mat_core.roughness = 0.08
+		mat_core.clearcoat_enabled = true
+		mat_core.clearcoat = 1.0
+		mat_core.emission_enabled = false
 		mat_core.emission = col
-		mat_core.emission_energy_multiplier = 3.2
+		mat_core.emission_energy_multiplier = 0.0
 
 		# Pedestal cylinder
 		var base := MeshInstance3D.new()
@@ -546,8 +534,8 @@ func _build_beacons() -> void:
 
 		var light := OmniLight3D.new()
 		light.light_color = col
-		light.light_energy = 2.6
-		light.omni_range = 10.5
+		light.light_energy = 0.0
+		light.omni_range = 12.0
 		light.position = Vector3(0.0, 1.0, 0.0)
 		root.add_child(light)
 
@@ -573,9 +561,10 @@ func try_activate_beacon(player_pos: Vector3) -> String:
 			var visual: Dictionary = _beacon_rings[idx]
 			visual["activated"] = true
 			var mat: StandardMaterial3D = visual["mat"]
-			mat.emission_energy_multiplier = 6.5
-			(visual["light"] as OmniLight3D).light_energy = 5.5
-			(visual["light"] as OmniLight3D).omni_range = 16.0
+			mat.emission_enabled = true
+			mat.emission_energy_multiplier = 5.5
+			(visual["light"] as OmniLight3D).light_energy = 5.0
+			(visual["light"] as OmniLight3D).omni_range = 15.0
 			beacon_activated.emit(activated_beacons, _total_beacons, b["name"])
 			return b["name"]
 	return ""
@@ -624,14 +613,12 @@ func _build_initial_camp_flare() -> void:
 
 
 func _build_ambient_particles() -> void:
+	# Zero self-illuminating underwater spores or wisps! Only faint matte cenote motes remain.
 	var dot_tex := PropMeshes.make_soft_dot_texture(64, 0.22)
-	var silt_tex := PropMeshes.make_soft_dot_texture(64, 0.12)
-
-	# Rare fine drifting dust motes in the cenote shaft
 	var motes := GPUParticles3D.new()
 	motes.name = "CenoteMotes"
 	motes.position = Vector3(0.0, 5.5, -1.0)
-	motes.amount = 38
+	motes.amount = 34
 	motes.lifetime = 9.0
 	var pmat := ParticleProcessMaterial.new()
 	pmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
@@ -642,91 +629,28 @@ func _build_ambient_particles() -> void:
 	pmat.gravity = Vector3(0.0, -0.025, 0.0)
 	pmat.scale_min = 0.35
 	pmat.scale_max = 0.85
-	pmat.color = Color(0.82, 0.96, 1.0, 0.38)
 	motes.process_material = pmat
 
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.045, 0.045)
+	quad.size = Vector2(0.042, 0.042)
 	var qmat := StandardMaterial3D.new()
-	qmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	qmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	qmat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	qmat.albedo_texture = dot_tex
-	qmat.albedo_color = Color(0.82, 0.95, 1.0, 0.36)
+	qmat.albedo_color = Color(0.68, 0.82, 0.90, 0.26)
 	quad.material = qmat
 	motes.draw_pass_1 = quad
 	add_child(motes)
 
-	# Rare delicate glowing spores strictly in the Bioluminescent Grotto
-	var spores := GPUParticles3D.new()
-	spores.name = "BioSpores"
-	spores.position = Vector3(-4.0, -29.5, -51.5)
-	spores.amount = 42
-	spores.lifetime = 8.0
-	var spmat := ParticleProcessMaterial.new()
-	spmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	spmat.emission_box_extents = Vector3(14.0, 5.0, 8.0)
-	spmat.initial_velocity_min = 0.04
-	spmat.initial_velocity_max = 0.15
-	spmat.gravity = Vector3(0.0, 0.025, 0.0)
-	spmat.scale_min = 0.4
-	spmat.scale_max = 0.9
-	spores.process_material = spmat
-	var squad := QuadMesh.new()
-	squad.size = Vector2(0.055, 0.055)
-	var sqmat := StandardMaterial3D.new()
-	sqmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sqmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	sqmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	sqmat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	sqmat.albedo_texture = dot_tex
-	sqmat.albedo_color = Color(0.14, 0.88, 0.78, 0.42)
-	squad.material = sqmat
-	spores.draw_pass_1 = squad
-	add_child(spores)
-
-	# Very sparse serene wisps inside the two rare glowing biomes only
-	var wisp_spots := [
-		{"pos": Vector3(24.0, -4.5, -32.0), "ext": Vector3(9.5, 5.5, 9.5), "col": Color(0.68, 0.42, 0.96, 0.30)},
-		{"pos": Vector3(37.0, -14.8, -11.0), "ext": Vector3(8.0, 4.8, 8.0), "col": Color(0.96, 0.68, 0.24, 0.30)},
-	]
-	for i in range(wisp_spots.size()):
-		var ws: Dictionary = wisp_spots[i]
-		var w := GPUParticles3D.new()
-		w.name = "SereneWisps_%d" % i
-		w.position = ws["pos"]
-		w.amount = 24
-		w.lifetime = 8.5
-		var wm := ParticleProcessMaterial.new()
-		wm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-		wm.emission_box_extents = ws["ext"]
-		wm.initial_velocity_min = 0.03
-		wm.initial_velocity_max = 0.12
-		wm.gravity = Vector3(0.0, 0.02, 0.0)
-		wm.scale_min = 0.4
-		wm.scale_max = 0.95
-		w.process_material = wm
-		var wq := QuadMesh.new()
-		wq.size = Vector2(0.055, 0.055)
-		var wqm := StandardMaterial3D.new()
-		wqm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		wqm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		wqm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		wqm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		wqm.albedo_texture = silt_tex
-		wqm.albedo_color = ws["col"]
-		wq.material = wqm
-		w.draw_pass_1 = wq
-		add_child(w)
-
 
 func _build_water_drips() -> void:
 	var drop_mat := StandardMaterial3D.new()
-	drop_mat.albedo_color = Color(0.75, 0.94, 1.0, 0.85)
+	drop_mat.albedo_color = Color(0.75, 0.94, 1.0, 0.72)
 	drop_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	drop_mat.emission_enabled = true
-	drop_mat.emission = Color(0.42, 0.84, 1.0)
-	drop_mat.emission_energy_multiplier = 0.9
+	drop_mat.roughness = 0.04
+	drop_mat.metallic = 0.45
+	drop_mat.clearcoat_enabled = true
+	drop_mat.clearcoat = 1.0
 	var drop_mesh := SphereMesh.new()
 	drop_mesh.radius = 0.035
 	drop_mesh.height = 0.11

@@ -170,12 +170,14 @@ func _setup_particles() -> void:
 	bq.radial_segments = 6
 	bq.rings = 4
 	var bm := StandardMaterial3D.new()
-	bm.albedo_color = Color(0.76, 0.96, 1.0, 0.65)
+	bm.albedo_color = Color(0.82, 0.96, 1.0, 0.56)
 	bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	bm.emission_enabled = true
-	bm.emission = Color(0.45, 0.88, 1.0)
-	bm.emission_energy_multiplier = 0.85
-	bm.roughness = 0.04
+	bm.roughness = 0.03
+	bm.metallic = 0.38
+	bm.clearcoat_enabled = true
+	bm.clearcoat = 1.0
+	bm.rim_enabled = true
+	bm.rim = 1.0
 	bq.material = bm
 	_bubbles.draw_pass_1 = bq
 	diver.bubble_anchor.add_child(_bubbles)
@@ -203,11 +205,10 @@ func _setup_particles() -> void:
 	var sq := QuadMesh.new()
 	sq.size = Vector2(0.75, 0.75)
 	var sm := StandardMaterial3D.new()
-	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	sm.albedo_texture = soft_silt_tex
-	sm.albedo_color = Color(0.28, 0.26, 0.18, 0.34)
+	sm.albedo_color = Color(0.32, 0.29, 0.20, 0.36)
 	sq.material = sm
 	_silt.draw_pass_1 = sq
 	add_child(_silt)
@@ -233,12 +234,12 @@ func _setup_particles() -> void:
 	var mq := QuadMesh.new()
 	mq.size = Vector2(0.038, 0.038)
 	var mm := StandardMaterial3D.new()
-	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mm.albedo_texture = fine_dot_tex
-	mm.albedo_color = Color(0.64, 0.90, 1.0, 0.32)
+	mm.albedo_color = Color(0.72, 0.86, 0.94, 0.28)
+	mm.roughness = 0.25
+	mm.metallic = 0.45
 	mq.material = mm
 	_marine_snow.draw_pass_1 = mq
 	add_child(_marine_snow)

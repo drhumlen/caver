@@ -53,7 +53,9 @@ func _build_ancient_archway(sdf: CaveSDF) -> void:
 	add_child(root)
 
 	var mat_stone := _mat(Color(0.24, 0.27, 0.29), 0.88, 0.0)
-	var mat_rune := _mat(Color(0.18, 0.92, 1.0), 0.2, 0.0, Color(0.16, 0.90, 1.0), 2.1)
+	var mat_rune := _mat(Color(0.54, 0.88, 0.96), 0.08, 0.94)
+	mat_rune.clearcoat_enabled = true
+	mat_rune.clearcoat = 1.0
 
 	for sx in [-2.6, 2.6]:
 		var pillar := MeshInstance3D.new()
@@ -100,13 +102,6 @@ func _build_ancient_archway(sdf: CaveSDF) -> void:
 	keystone_rune.position = Vector3(0.0, 5.95, 0.62)
 	keystone_rune.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	root.add_child(keystone_rune)
-
-	var l := OmniLight3D.new()
-	l.light_color = Color(0.18, 0.88, 1.0)
-	l.light_energy = 1.25
-	l.omni_range = 9.0
-	l.position = Vector3(0.0, 5.2, 0.8)
-	root.add_child(l)
 
 
 func _build_fossil_ribcage(sdf: CaveSDF) -> void:
@@ -164,8 +159,12 @@ func _build_abyssal_obelisk(sdf: CaveSDF) -> void:
 	root.position = Vector3(target.x, fy - 0.3, target.z)
 	add_child(root)
 
-	var mat_obs := _mat(Color(0.05, 0.07, 0.10), 0.22, 0.35)
-	_obelisk_mat = _mat(Color(0.14, 0.96, 0.92), 0.15, 0.0, Color(0.10, 0.94, 0.92), 2.8)
+	var mat_obs := _mat(Color(0.05, 0.07, 0.10), 0.14, 0.55)
+	mat_obs.clearcoat_enabled = true
+	mat_obs.clearcoat = 1.0
+	_obelisk_mat = _mat(Color(0.42, 0.92, 0.94), 0.05, 0.96)
+	_obelisk_mat.clearcoat_enabled = true
+	_obelisk_mat.clearcoat = 1.0
 
 	var shaft := MeshInstance3D.new()
 	var sm := CylinderMesh.new()
@@ -192,13 +191,6 @@ func _build_abyssal_obelisk(sdf: CaveSDF) -> void:
 		band.position = Vector3(0.0, h, 0.0)
 		band.rotation_degrees = Vector3(0.0, 45.0, 0.0)
 		root.add_child(band)
-
-	var l := OmniLight3D.new()
-	l.light_color = Color(0.12, 0.96, 0.90)
-	l.light_energy = 2.0
-	l.omni_range = 13.0
-	l.position = Vector3(0.0, 4.4, 0.0)
-	root.add_child(l)
 
 
 func _build_abandoned_camp(sdf: CaveSDF) -> void:
@@ -321,8 +313,11 @@ func _build_glowworms(sdf: CaveSDF, seed_val: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_val + 1401
 
-	var mat_thread := _mat(Color(0.24, 0.65, 0.80), 0.2, 0.0, Color(0.12, 0.48, 0.68), 0.35)
-	var mat_bead := _mat(Color(0.32, 0.86, 0.96), 0.1, 0.0, Color(0.22, 0.80, 0.95), 2.35)
+	# Sparkling crystalline dew threads & beads (zero self-glow — flash like diamonds in light!)
+	var mat_thread := _mat(Color(0.72, 0.88, 0.96), 0.14, 0.85)
+	var mat_bead := _mat(Color(0.84, 0.96, 1.0), 0.03, 0.96)
+	mat_bead.clearcoat_enabled = true
+	mat_bead.clearcoat = 1.0
 
 	var bead_mesh := SphereMesh.new()
 	bead_mesh.radius = 0.032
@@ -391,11 +386,15 @@ func _build_jellyfish(seed_val: int) -> void:
 		add_child(root)
 
 		var mat_bell := StandardMaterial3D.new()
-		mat_bell.albedo_color = Color(col.r, col.g, col.b, 0.38)
+		mat_bell.albedo_color = Color(col.r, col.g, col.b, 0.46)
 		mat_bell.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat_bell.emission_enabled = true
-		mat_bell.emission = col
-		mat_bell.emission_energy_multiplier = 1.15
+		mat_bell.roughness = 0.05
+		mat_bell.metallic = 0.42
+		mat_bell.clearcoat_enabled = true
+		mat_bell.clearcoat = 1.0
+		mat_bell.rim_enabled = true
+		mat_bell.rim = 1.0
+		mat_bell.rim_tint = 0.9
 		mat_bell.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 		var bell := MeshInstance3D.new()
@@ -422,17 +421,9 @@ func _build_jellyfish(seed_val: int) -> void:
 			tent.position = Vector3(cos(ang) * 0.16 * sc, -tm.height * 0.5, sin(ang) * 0.16 * sc)
 			root.add_child(tent)
 
-		var l := OmniLight3D.new()
-		l.light_color = col
-		l.light_energy = 0.42
-		l.omni_range = 4.6
-		l.shadow_enabled = false
-		root.add_child(l)
-
 		_jellyfish.append({
 			"node": root,
 			"bell": bell,
-			"light": l,
 			"origin": sp["pos"],
 			"phase": float(i) * 1.63,
 			"speed": rng.randf_range(0.45, 0.72),
@@ -440,11 +431,13 @@ func _build_jellyfish(seed_val: int) -> void:
 
 
 func _build_cave_fish(seed_val: int) -> void:
-	"""Tiny shimmering silver-cyan cave fish orbiting serenely through the water."""
+	"""Mirror-silver cave fish that glint like tiny sequins when swept by your headlamp."""
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_val + 1901
 
-	var mat_fish := _mat(Color(0.55, 0.78, 0.88), 0.25, 0.6, Color(0.18, 0.58, 0.72), 0.32)
+	var mat_fish := _mat(Color(0.84, 0.94, 1.0), 0.06, 0.96)
+	mat_fish.clearcoat_enabled = true
+	mat_fish.clearcoat = 1.0
 	var fish_mesh := BoxMesh.new()
 	fish_mesh.size = Vector3(0.055, 0.095, 0.28)
 
@@ -494,7 +487,6 @@ func _process(delta: float) -> void:
 		)
 		var bell: Node3D = jf["bell"]
 		bell.scale = Vector3(1.0 + pulse * 0.14, 1.0 - pulse * 0.18, 1.0 + pulse * 0.14)
-		(jf["light"] as OmniLight3D).light_energy = 0.38 + pulse * 0.16
 
 	# Orbit serene cave fish schools
 	for sc in _fish_schools:
@@ -523,6 +515,4 @@ func _process(delta: float) -> void:
 		var f := 0.88 + 0.12 * sin(_time * 7.3 + ph) * cos(_time * 11.1 + ph * 0.5)
 		(cf["light"] as OmniLight3D).light_energy = base * f
 
-	# Slow serene pulse on Abyssal Obelisk bands
-	if _obelisk_mat:
-		_obelisk_mat.emission_energy_multiplier = 2.2 + 1.1 * sin(_time * 0.9)
+	# Obelisk bands remain purely reflective (no self-emission)

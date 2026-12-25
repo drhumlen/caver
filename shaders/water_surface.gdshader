@@ -68,26 +68,23 @@ void fragment() {
 
 		ALBEDO = final_col;
 		ROUGHNESS = 0.06;
-		SPECULAR = 0.85;
-		METALLIC = 0.08;
-		EMISSION = vec3(0.004, 0.016, 0.024) * sun_factor;
+		SPECULAR = 0.95;
+		METALLIC = 0.12;
+		EMISSION = vec3(0.0);
 		ALPHA = clamp(0.66 + fresnel * 0.3 + absorb * 0.25, 0.64, 0.96);
 	} else {
-		// Looking UP from UNDERWATER -> eerie moonlit Snell's Window right beneath cenote only!
+		// Looking UP from UNDERWATER -> pure dark reflective Fresnel water (zero self-glow)
 		float critical_cos = 0.66;
 		float window = smoothstep(critical_cos - 0.14, critical_cos + 0.12, ndv + (n1.x + n2.y) * 0.04);
-		vec3 window_col = mix(bg * vec3(0.45, 0.75, 0.85), sky_window_color, 0.22 + 0.38 * sun_factor);
-		vec3 tir_col = mix(vec3(0.001, 0.004, 0.008), vec3(0.008, 0.032, 0.048), sun_factor) + bg * 0.10;
+		vec3 window_col = bg * vec3(0.55, 0.85, 0.92);
+		vec3 tir_col = vec3(0.002, 0.006, 0.010) + bg * 0.08;
 		vec3 final_col = mix(tir_col, window_col, window * sun_factor);
 
-		// Faint rim only directly under the cenote opening
-		float rim = exp(-pow((ndv - critical_cos) * 11.0, 2.0)) * sun_factor;
-		final_col += vec3(0.14, 0.42, 0.52) * rim * 0.25;
-
-		ALBEDO = final_col * 0.25;
-		EMISSION = final_col * (0.14 * sun_factor * window + rim * 0.10);
-		ROUGHNESS = 0.08;
-		SPECULAR = 0.85;
-		ALPHA = 0.9;
+		ALBEDO = final_col * 0.45;
+		EMISSION = vec3(0.0);
+		ROUGHNESS = 0.04;
+		SPECULAR = 1.0;
+		METALLIC = 0.25;
+		ALPHA = 0.88;
 	}
 }

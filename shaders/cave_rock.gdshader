@@ -153,43 +153,26 @@ void fragment() {
 	vec3 final_wn = normalize(mix(world_n_macro, world_n_fine, 0.48));
 	NORMAL = normalize((VIEW_MATRIX * vec4(final_wn, 0.0)).xyz);
 
-	// Emission accumulator
+	// Emission accumulator (ONLY active sonar ping emits; rock itself is never self-lit!)
 	vec3 emit = vec3(0.0);
+	float metallic_glint = 0.0;
 
-	// Animated underwater caustics (projected from above)
-	if (wp.y < water_level) {
-		vec2 c_uv1 = wp.xz * 0.11 + vec2(TIME * 0.025, TIME * 0.017) + wp.y * 0.018;
-		vec2 c_uv2 = wp.xz * 0.15 - vec2(TIME * 0.021, -TIME * 0.029) - wp.y * 0.012;
-		float c1 = texture(caustics_tex, c_uv1).r;
-		float c2 = texture(caustics_tex, c_uv2).r;
-		float caust = pow(clamp(c1 * 0.65 + c2 * 0.65, 0.0, 1.0), 1.6);
-
-		// Ghost-faint moonlit caustics right beneath the cenote skylight only
-		float sun_cone = 1.0 - smoothstep(3.5, 13.0, dist_cenote);
-		float shallow_fade = 1.0 - smoothstep(0.0, 10.0, depth);
-		float up_facing = smoothstep(-0.2, 0.8, wn.y);
-		vec3 caustic_sun = vec3(0.22, 0.65, 0.82) * caust * sun_cone * shallow_fade * up_facing * 0.085;
-
-		// Whisper-faint shimmer in Crystal Cathedral pool
-		float cry_pool = (1.0 - smoothstep(4.0, 12.0, length(wp.xz - crystal_center.xz))) * (1.0 - smoothstep(0.0, 10.0, depth));
-		vec3 caustic_cry = vec3(0.45, 0.32, 0.85) * caust * cry_pool * up_facing * 0.04;
-
-		emit += caustic_sun + caustic_cry;
-	}
-
-	// Bioluminescent mineral veins in the deep grotto
+	// Reflective mineral veins in the deep grotto (zero glow on their own — sparkle in real light!)
 	if (bio_mask > 0.01) {
 		float vein_field = abs(sin(wp.x * 0.55 + n_macro * 4.0) * cos(wp.z * 0.48 + n_med * 3.5));
-		float veins = smoothstep(0.84, 0.98, 1.0 - vein_field);
-		float pulse = 0.7 + 0.3 * sin(TIME * 1.4 + wp.x * 0.35 + wp.z * 0.25);
-		vec3 bio_col = mix(vec3(0.05, 0.95, 0.85), vec3(0.28, 0.45, 1.0), n_macro);
-		emit += bio_col * veins * bio_mask * pulse * 0.28;
+		float veins = smoothstep(0.84, 0.98, 1.0 - vein_field) * bio_mask;
+		vec3 vein_tint = mix(vec3(0.28, 0.88, 0.86), vec3(0.42, 0.58, 0.96), n_macro);
+		albedo = mix(albedo, vein_tint, veins * 0.65);
+		rough = mix(rough, 0.06, veins * 0.95);
+		metallic_glint = max(metallic_glint, veins * 0.92);
 	}
 
-	// Subtle quartz sparkle in Crystal Cathedral
+	// Reflective quartz flecks in Crystal Cathedral (catch headlamp/glowstick highlights!)
 	if (crystal_mask > 0.01) {
-		float spk = pow(noise3(wp * 5.2), 10.0) * crystal_mask;
-		emit += vec3(0.82, 0.55, 1.0) * spk * 0.52;
+		float spk = smoothstep(0.68, 0.92, noise3(wp * 5.2)) * crystal_mask;
+		albedo = mix(albedo, vec3(0.84, 0.66, 1.0), spk * 0.72);
+		rough = mix(rough, 0.04, spk * 0.95);
+		metallic_glint = max(metallic_glint, spk * 0.96);
 	}
 
 	// Global acoustic sonar ping sweep
@@ -206,9 +189,9 @@ void fragment() {
 	}
 
 	ALBEDO = albedo;
-	ROUGHNESS = clamp(rough, 0.14, 0.96);
+	ROUGHNESS = clamp(rough, 0.04, 0.96);
 	SPECULAR = specular_amt;
-	METALLIC = 0.0;
+	METALLIC = metallic_glint;
 	AO = mix(1.0, ao, 0.75);
 	AO_LIGHT_AFFECT = 0.55;
 	EMISSION = emit;
