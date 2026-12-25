@@ -75,6 +75,7 @@ var _step_timer: float = 0.0
 var _o2_low_beep_timer: float = 0.0
 var _refill_sfx_done: bool = true
 var _cur_submerged: float = 0.0
+var _drift_time: float = 0.0
 var silt_level: float = 0.0 # 0.0 = crystal clear, 1.0 = provoked heavy silt-out!
 var ambient_murk: float = 0.0 # Localized drifting cave mud/halocline fog
 
@@ -482,9 +483,25 @@ func _physics_process(delta: float) -> void:
 		if desired.length_squared() > 1.0:
 			desired = desired.normalized()
 
+		var actively_swimming := in_vec.length() > 0.08 or want_up or want_down
 		var speed := SWIM_FAST_SPEED if sprinting else SWIM_SPEED
-		var accel := 4.4 if desired.length_squared() > 0.01 else 2.6
-		velocity = velocity.lerp(desired * speed, clampf(delta * accel, 0.0, 1.0))
+		var target_vel := desired * speed
+
+		# Gentle undulating subterranean current drift + very slow negative buoyancy when idle!
+		_drift_time += delta
+		var current_drift := Vector3(
+			sin(_drift_time * 0.24 + global_position.z * 0.07) * 0.34,
+			sin(_drift_time * 0.19 + global_position.x * 0.08) * 0.06,
+			cos(_drift_time * 0.21 + global_position.x * 0.06) * 0.28
+		)
+		if actively_swimming:
+			target_vel += current_drift * 0.45
+		else:
+			target_vel += current_drift
+			target_vel.y -= 0.22 # Slow serene sink unless actively swimming!
+
+		var accel := 4.4 if actively_swimming else 1.85
+		velocity = velocity.lerp(target_vel, clampf(delta * accel, 0.0, 1.0))
 
 		# Smooth shoreline exit assist: swimming forward near the surface against a bank lifts you right out!
 		if global_position.y > CaveSDF.WATER_LEVEL - 1.45:
