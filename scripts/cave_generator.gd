@@ -463,9 +463,9 @@ func _build_underwater_corals(seed_val: int) -> void:
 			if light_budget > 0 and lights_in_zone < 2 and rng.randf() < 0.24:
 				var cl := OmniLight3D.new()
 				cl.light_color = palettes[pal_idx]["light"]
-				cl.light_energy = 1.45
-				cl.omni_range = 8.2
-				cl.omni_attenuation = 1.55
+				cl.light_energy = 0.78
+				cl.omni_range = 6.2
+				cl.omni_attenuation = 1.75
 				cl.position = hp + hit["normal"] * 0.55
 				cl.shadow_enabled = false
 				container.add_child(cl)
@@ -474,25 +474,24 @@ func _build_underwater_corals(seed_val: int) -> void:
 
 
 func _build_biome_lights() -> void:
-	# Deep, eerie, serene darkness — only soft whispered pockets of light remain so the
-	# diver's headlamp, glowworms, jellyfish, corals, crystals, and camp lantern feel alive!
+	# Whisper-quiet pockets of eerie light surrounded by genuine darkness so your
+	# headlamp, dropped glowsticks, corals, glowworms, and jellyfish guide the eye.
 	var lights := [
-		# Cenote hushed twilight sanctuary bounce
-		{"pos": Vector3(0.0, 2.2, -1.2), "col": Color(0.36, 0.76, 0.94), "energy": 1.65, "range": 17.0},
-		{"pos": Vector3(0.0, -3.5, -1.5), "col": Color(0.10, 0.56, 0.78), "energy": 1.25, "range": 13.0},
-		# Breathing Dome faint eerie skylight leak
-		{"pos": Vector3(-8.0, 3.6, -22.0), "col": Color(0.18, 0.60, 0.72), "energy": 0.55, "range": 9.5},
-		# Sunken Column Hall hushed sapphire gloom
-		{"pos": Vector3(-28.0, -10.5, -35.0), "col": Color(0.09, 0.36, 0.66), "energy": 0.72, "range": 14.0},
-		# Bioluminescent Grotto quiet emerald/indigo depths
-		{"pos": Vector3(-16.0, -29.8, -51.8), "col": Color(0.05, 0.80, 0.72), "energy": 1.15, "range": 14.0},
-		{"pos": Vector3(-3.0, -28.0, -51.5), "col": Color(0.18, 0.42, 0.92), "energy": 1.25, "range": 15.0},
-		{"pos": Vector3(11.5, -27.5, -46.8), "col": Color(0.06, 0.76, 0.74), "energy": 0.95, "range": 12.0},
-		# Crystal Cathedral brooding amethyst glow
-		{"pos": Vector3(24.0, 3.8, -32.0), "col": Color(0.68, 0.32, 0.96), "energy": 1.45, "range": 17.0},
-		{"pos": Vector3(24.0, -5.5, -32.5), "col": Color(0.18, 0.62, 0.92), "energy": 1.05, "range": 13.0},
-		# Flooded Amber Vault warm ember glow
-		{"pos": Vector3(37.2, -14.2, -10.8), "col": Color(1.0, 0.54, 0.16), "energy": 1.35, "range": 13.0},
+		# Cenote dim twilight water glow
+		{"pos": Vector3(0.0, 2.2, -1.2), "col": Color(0.28, 0.64, 0.86), "energy": 0.75, "range": 14.0},
+		{"pos": Vector3(0.0, -3.5, -1.5), "col": Color(0.08, 0.42, 0.64), "energy": 0.55, "range": 11.0},
+		# Breathing Dome faint eerie blue shimmer
+		{"pos": Vector3(-8.0, 3.6, -22.0), "col": Color(0.14, 0.50, 0.64), "energy": 0.24, "range": 7.5},
+		# Sunken Column Hall abyssal gloom
+		{"pos": Vector3(-28.0, -10.5, -35.0), "col": Color(0.07, 0.28, 0.56), "energy": 0.28, "range": 11.0},
+		# Bioluminescent Grotto quiet emerald/indigo pools
+		{"pos": Vector3(-16.0, -29.8, -51.8), "col": Color(0.04, 0.68, 0.62), "energy": 0.48, "range": 11.0},
+		{"pos": Vector3(-3.0, -28.0, -51.5), "col": Color(0.14, 0.34, 0.82), "energy": 0.52, "range": 12.0},
+		# Crystal Cathedral brooding amethyst heart
+		{"pos": Vector3(24.0, 3.8, -32.0), "col": Color(0.60, 0.26, 0.90), "energy": 0.58, "range": 13.0},
+		{"pos": Vector3(24.0, -5.5, -32.5), "col": Color(0.14, 0.52, 0.84), "energy": 0.42, "range": 10.0},
+		# Flooded Amber Vault warm ember pocket
+		{"pos": Vector3(37.2, -14.2, -10.8), "col": Color(1.0, 0.50, 0.14), "energy": 0.52, "range": 10.0},
 	]
 	for i in range(lights.size()):
 		var spec: Dictionary = lights[i]

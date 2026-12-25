@@ -228,8 +228,8 @@ func _build_character() -> void:
 	# Powerful dynamic headlamp shining straight out of the diver's forehead!
 	headlamp = SpotLight3D.new()
 	headlamp.light_color = Color(0.96, 0.99, 1.0)
-	headlamp.light_energy = 24.0
-	headlamp.spot_range = 62.0
+	headlamp.light_energy = 26.0
+	headlamp.spot_range = 64.0
 	headlamp.spot_angle = 36.0
 	headlamp.spot_angle_attenuation = 1.05
 	headlamp.spot_attenuation = 0.88
@@ -237,12 +237,12 @@ func _build_character() -> void:
 	headlamp.position = Vector3(0.0, 0.0, -0.11)
 	lamp_anchor.add_child(headlamp)
 
-	# Nearby bounce fill so rock walls around the diver reveal lush texture in the dark
+	# Tighter nearby fill so darkness presses in closely around the diver
 	fill_light = OmniLight3D.new()
-	fill_light.light_color = Color(0.54, 0.84, 1.0)
-	fill_light.light_energy = 1.55
-	fill_light.omni_range = 8.5
-	fill_light.omni_attenuation = 1.5
+	fill_light.light_color = Color(0.48, 0.80, 1.0)
+	fill_light.light_energy = 0.85
+	fill_light.omni_range = 6.2
+	fill_light.omni_attenuation = 1.7
 	fill_light.shadow_enabled = false
 	fill_light.position = Vector3(0.0, 0.12, -0.45)
 	lamp_anchor.add_child(fill_light)
@@ -354,20 +354,20 @@ func set_beam_mode(mode: int, submerged: bool) -> void:
 		1: # High-power tight spot beam
 			headlamp.visible = true
 			headlamp.spot_angle = 36.0
-			headlamp.spot_range = 62.0
-			headlamp.light_energy = 24.0
+			headlamp.spot_range = 64.0
+			headlamp.light_energy = 26.0
 			beam_cone.visible = true
 			beam_cone.scale = Vector3(1.0, 1.0, 1.0)
-			fill_light.light_energy = 1.55
+			fill_light.light_energy = 0.85
 			_lamp_lens_mat.emission_energy_multiplier = 9.5
 		2: # High-power wide flood beam
 			headlamp.visible = true
 			headlamp.spot_angle = 62.0
-			headlamp.spot_range = 42.0
-			headlamp.light_energy = 16.5
+			headlamp.spot_range = 44.0
+			headlamp.light_energy = 18.0
 			beam_cone.visible = true
 			beam_cone.scale = Vector3(1.68, 0.78, 1.68)
-			fill_light.light_energy = 2.25
+			fill_light.light_energy = 1.35
 			_lamp_lens_mat.emission_energy_multiplier = 7.4
 	if beam_cone.visible:
 		var cm := beam_cone.material_override as ShaderMaterial

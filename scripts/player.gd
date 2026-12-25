@@ -270,7 +270,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_toggle_light()
 			JOY_BUTTON_DPAD_RIGHT: # Cycle Spot / Flood / Off
 				_cycle_beam()
-			JOY_BUTTON_DPAD_UP: # Throw glowstick
+			JOY_BUTTON_X: # Square: drop/throw glowstick or torch!
 				_throw_glowstick()
 			JOY_BUTTON_DPAD_LEFT: # Cycle glowstick color
 				_cycle_glow_color(1)
@@ -278,7 +278,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_place_piton()
 			JOY_BUTTON_RIGHT_STICK: # R3: Sonar Ping
 				_trigger_sonar()
-			JOY_BUTTON_X: # Square: Activate Beacon
+			JOY_BUTTON_DPAD_UP: # D-Pad Up: Activate Beacon
 				_try_interact()
 
 
@@ -573,7 +573,7 @@ func _physics_process(delta: float) -> void:
 	var interact_label := ""
 	if not nearest.is_empty() and nearest["dist"] < 3.8:
 		can_interact = true
-		interact_label = "ACTIVATE %s [E / □]" % nearest["name"].to_upper()
+		interact_label = "ACTIVATE %s [E / ↑]" % nearest["name"].to_upper()
 
 	state_changed.emit({
 		"oxygen_pct": o2_pct,

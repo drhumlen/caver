@@ -155,7 +155,7 @@ func _build_title_overlay() -> void:
 	vbox.add_child(btn)
 
 	var controls := Label.new()
-	controls.text = "KB+MOUSE:  WASD Move/Swim  •  SPACE/C Up/Down  •  SHIFT Boost  •  F/R Lamp  •  G Glowstick  •  Q/X Line  •  V Sonar  •  E Beacon\nPS5 / PAD:  L-Stick Move  •  R-Stick Look (Y-Inverted)  •  L1/L2/R1/R2/✕/○ Depth  •  △/→ Lamp  •  ↑/← Glowstick  •  ↓ Line  •  R3 Sonar  •  □ Beacon"
+	controls.text = "KB+MOUSE:  WASD Move/Swim  •  SPACE/C Up/Down  •  SHIFT Boost  •  F/R Lamp  •  G Glowstick  •  Q/X Line  •  V Sonar  •  E Beacon\nPS5 / PAD:  L-Stick Move  •  R-Stick Look (Y-Inverted)  •  L1/L2/R1/R2/✕/○ Depth  •  △/→ Lamp  •  □ Glowstick  •  ← Color  •  ↓ Line  •  R3 Sonar  •  ↑ Beacon"
 	controls.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	controls.add_theme_font_size_override("font_size", 11)
 	controls.add_theme_color_override("font_color", Color(0.76, 0.90, 0.94, 0.84))
@@ -191,7 +191,7 @@ func _build_pause_overlay() -> void:
 	vbox.add_child(title)
 
 	var help := Label.new()
-	help.text = "KB: WASD • SPACE/C • SHIFT • F/R Lamp • G Glowstick • Q/X Line • V Sonar • E Beacon\nPS5: L-Stick • R-Stick (Y-Inv) • L1/R1/L2/R2/✕/○ Depth • L3 Boost\n△ Headlamp • → Mode • ↑ Glowstick • ← Color • ↓ Piton • R3 Sonar • □ Beacon\n[I] Toggle Controller Y-Invert  •  [H] Mini-Controls"
+	help.text = "KB: WASD • SPACE/C • SHIFT • F/R Lamp • G Glowstick • Q/X Line • V Sonar • E Beacon\nPS5: L-Stick • R-Stick (Y-Inv) • L1/R1/L2/R2/✕/○ Depth • L3 Boost\n△ Headlamp • → Mode • □ Glowstick • ← Color • ↓ Piton • R3 Sonar • ↑ Beacon\n[I] Toggle Controller Y-Invert  •  [H] Mini-Controls"
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	help.add_theme_font_size_override("font_size", 12)
 	help.add_theme_color_override("font_color", Color(0.75, 0.92, 0.96, 0.9))
@@ -307,9 +307,9 @@ func _draw_dive_hud() -> void:
 			"SPACE/C • L1/R1/L2/R2/✕/○   Up / Down",
 			"SHIFT / L3   Fast Swim / Sprint",
 			"F/R • △/→   Headlamp Toggle / Mode",
-			"G/Wheel • ↑/←   Glowstick / Color",
+			"G/Wheel • □/←   Glowstick / Color",
 			"Q/X • ↓   Safety Piton / Undo",
-			"V/TAB • R3   Sonar  •  E/□   Beacon",
+			"V/TAB • R3   Sonar  •  E/↑   Beacon",
 		]
 		for i in range(lines.size()):
 			_hud_layer.draw_string(_font, Vector2(40, 48 + i * 16), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.84, 0.95, 0.98, 0.92))
