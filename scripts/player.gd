@@ -26,9 +26,9 @@ const PAD_DEADZONE: float = 0.14
 var active: bool = false
 var is_submerged: bool = false
 var oxygen: float = MAX_OXYGEN
-var glowsticks_left: int = 30
+var glowsticks_left: int = 40
 var max_depth_reached: float = 0.0
-var beam_mode: int = 1 # 0=Off, 1=Spot, 2=Flood
+var beam_mode: int = 0 # Glowsticks are the sole navigation light!
 var active_glow_color_idx: int = 0
 var invert_controller_y: bool = true
 
@@ -283,14 +283,15 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _toggle_light() -> void:
-	beam_mode = 0 if beam_mode > 0 else 1
-	diver.set_beam_mode(beam_mode, is_submerged)
+	# Headlamp disabled in pitch-dark mode; flash a subtle hint sound only
+	beam_mode = 0
+	diver.set_beam_mode(0, is_submerged)
 	tool_event.emit("light")
 
 
 func _cycle_beam() -> void:
-	beam_mode = (beam_mode + 1) % 3
-	diver.set_beam_mode(beam_mode, is_submerged)
+	beam_mode = 0
+	diver.set_beam_mode(0, is_submerged)
 	tool_event.emit("light")
 
 
@@ -350,9 +351,9 @@ func _throw_glowstick() -> void:
 	var spawn_dist := clampf(hit["dist"] - 0.22, 0.18, 0.72) if hit["hit"] else 0.72
 	var spawn_p := origin + dir * spawn_dist
 
-	# Toss gently in both dry cave air and underwater!
-	var throw_speed := 3.4 if is_submerged else 4.6
-	var lift := Vector3.UP * (0.55 if is_submerged else 1.25)
+	# Toss cleanly in both dry cave air and underwater so glowsticks illuminate ahead!
+	var throw_speed := 4.4 if is_submerged else 5.2
+	var lift := Vector3.UP * (0.65 if is_submerged else 1.35)
 	var gs := Glowstick.create(spawn_p, dir * throw_speed + lift + velocity * 0.25, glow_colors[active_glow_color_idx])
 	get_parent().add_child(gs)
 	tool_event.emit("glowstick")
@@ -377,10 +378,10 @@ func _physics_process(delta: float) -> void:
 
 	if _glow_cooldown > 0.0:
 		_glow_cooldown = maxf(0.0, _glow_cooldown - delta)
-	# Slow passive glowstick refill so explorers can always mark dark tunnels
-	if glowsticks_left < 30:
+	# Fast glowstick refill so explorers can always navigate pitch-dark tunnels
+	if glowsticks_left < 40:
 		_glow_regen_timer += delta
-		if _glow_regen_timer >= (2.5 if not is_submerged else 9.0):
+		if _glow_regen_timer >= (1.4 if not is_submerged else 3.2):
 			_glow_regen_timer = 0.0
 			glowsticks_left += 1
 

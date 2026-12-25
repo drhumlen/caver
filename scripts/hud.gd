@@ -164,7 +164,7 @@ func _build_title_overlay() -> void:
 	vbox.add_child(btn)
 
 	var controls := Label.new()
-	controls.text = "KB+MOUSE:  WASD Move/Swim  •  SPACE/C Up/Down  •  SHIFT Boost  •  F/R Lamp  •  G Glowstick  •  Q/X Line  •  V Sonar  •  E Beacon\nPS5 / PAD:  L-Stick Move  •  R-Stick Look (Y-Inverted)  •  L1/L2/R1/R2/✕/○ Depth  •  △/→ Lamp  •  □ Glowstick  •  ← Color  •  ↓ Line  •  R3 Sonar  •  ↑ Beacon"
+	controls.text = "KB+MOUSE:  WASD Move/Swim  •  SPACE/C Up/Down  •  SHIFT Boost  •  G Glowstick (Scroll Color)  •  Q/X Line  •  V Sonar  •  E Beacon\nPS5 / PAD:  L-Stick Move  •  R-Stick Look (Y-Inverted)  •  L1/L2/R1/R2/✕/○ Depth  •  □ Glowstick  •  ← Color  •  ↓ Line  •  R3 Sonar  •  ↑ Beacon"
 	controls.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	controls.add_theme_font_size_override("font_size", 11)
 	controls.add_theme_color_override("font_color", Color(0.76, 0.90, 0.94, 0.84))
@@ -286,9 +286,8 @@ func _draw_dive_hud() -> void:
 	_hud_layer.draw_string(_font, Vector2(rx + 12, ry + 20), "DEPTH-O-METER", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, dim)
 	_hud_layer.draw_string(_font, Vector2(rx + 128, ry + 21), depth_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, depth_col)
 
-	var beam_names := ["OFF", "SPOT", "FLOOD"]
-	var beam_str := "[F/R] %s" % beam_names[_state["beam_mode"]]
-	var glow_str := "[G] %d %s" % [_state["glowsticks"], _state["glow_color_name"]]
+	var beam_str := "LAMP: OFF"
+	var glow_str := "[G/□] %d %s" % [_state["glowsticks"], _state["glow_color_name"]]
 	var line_str := "[Q] %d LINE" % _state["pitons"]
 	var sonar_str := "[V] %s" % ("READY" if _state["sonar_ready"] else "PING")
 	_hud_layer.draw_string(_font, Vector2(rx + 12, ry + 41), beam_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, dim)

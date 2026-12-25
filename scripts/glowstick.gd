@@ -37,8 +37,8 @@ static func create(pos: Vector3, impulse: Vector3, color: Color) -> Glowstick:
 	mat.albedo_color = color
 	mat.emission_enabled = true
 	mat.emission = color
-	mat.emission_energy_multiplier = 4.6
-	mat.roughness = 0.25
+	mat.emission_energy_multiplier = 6.2
+	mat.roughness = 0.2
 	mesh.material_override = mat
 	gs.add_child(mesh)
 
@@ -60,9 +60,9 @@ static func create(pos: Vector3, impulse: Vector3, color: Color) -> Glowstick:
 
 	var l := OmniLight3D.new()
 	l.light_color = color
-	l.light_energy = 4.2
-	l.omni_range = 13.5
-	l.omni_attenuation = 1.25
+	l.light_energy = 6.2
+	l.omni_range = 17.5
+	l.omni_attenuation = 1.15
 	l.shadow_enabled = false
 	gs.add_child(l)
 	gs._light = l
@@ -75,7 +75,7 @@ static func create(pos: Vector3, impulse: Vector3, color: Color) -> Glowstick:
 func _physics_process(delta: float) -> void:
 	_age += delta
 	if _light:
-		_light.light_energy = 4.0 + 0.3 * sin(_age * 3.8 + _phase)
+		_light.light_energy = 6.0 + 0.42 * sin(_age * 3.8 + _phase)
 	# Underwater viscous drag & gentle sinking buoyancy; crisp tumble & settle in dry cave
 	if global_position.y < CaveSDF.WATER_LEVEL:
 		gravity_scale = 0.16

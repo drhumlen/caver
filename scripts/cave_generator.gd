@@ -115,7 +115,7 @@ func _build_god_rays() -> void:
 	var ray_mat := ShaderMaterial.new()
 	ray_mat.shader = load("res://shaders/god_ray.gdshader") as Shader
 	ray_mat.set_shader_parameter("beam_color", Vector3(0.58, 0.94, 1.0))
-	ray_mat.set_shader_parameter("intensity", 0.22)
+	ray_mat.set_shader_parameter("intensity", 0.045)
 
 	var ray_specs := [
 		{"pos": Vector3(-0.6, 8.8, -1.6), "top": 4.2, "bot": 7.8, "h": 27.0, "rot": Vector3(0.11, 0.0, -0.09)},
@@ -463,9 +463,9 @@ func _build_underwater_corals(seed_val: int) -> void:
 			if light_budget > 0 and lights_in_zone < 2 and rng.randf() < 0.24:
 				var cl := OmniLight3D.new()
 				cl.light_color = palettes[pal_idx]["light"]
-				cl.light_energy = 0.78
-				cl.omni_range = 6.2
-				cl.omni_attenuation = 1.75
+				cl.light_energy = 0.16
+				cl.omni_range = 3.2
+				cl.omni_attenuation = 2.1
 				cl.position = hp + hit["normal"] * 0.55
 				cl.shadow_enabled = false
 				container.add_child(cl)
@@ -474,24 +474,14 @@ func _build_underwater_corals(seed_val: int) -> void:
 
 
 func _build_biome_lights() -> void:
-	# Whisper-quiet pockets of eerie light surrounded by genuine darkness so your
-	# headlamp, dropped glowsticks, corals, glowworms, and jellyfish guide the eye.
+	# Borderline pitch-dark abyss: only ghostly sub-threshold whispers at landmark hearts
+	# so thrown glowsticks are the true way to see and navigate the cave system.
 	var lights := [
-		# Cenote dim twilight water glow
-		{"pos": Vector3(0.0, 2.2, -1.2), "col": Color(0.28, 0.64, 0.86), "energy": 0.75, "range": 14.0},
-		{"pos": Vector3(0.0, -3.5, -1.5), "col": Color(0.08, 0.42, 0.64), "energy": 0.55, "range": 11.0},
-		# Breathing Dome faint eerie blue shimmer
-		{"pos": Vector3(-8.0, 3.6, -22.0), "col": Color(0.14, 0.50, 0.64), "energy": 0.24, "range": 7.5},
-		# Sunken Column Hall abyssal gloom
-		{"pos": Vector3(-28.0, -10.5, -35.0), "col": Color(0.07, 0.28, 0.56), "energy": 0.28, "range": 11.0},
-		# Bioluminescent Grotto quiet emerald/indigo pools
-		{"pos": Vector3(-16.0, -29.8, -51.8), "col": Color(0.04, 0.68, 0.62), "energy": 0.48, "range": 11.0},
-		{"pos": Vector3(-3.0, -28.0, -51.5), "col": Color(0.14, 0.34, 0.82), "energy": 0.52, "range": 12.0},
-		# Crystal Cathedral brooding amethyst heart
-		{"pos": Vector3(24.0, 3.8, -32.0), "col": Color(0.60, 0.26, 0.90), "energy": 0.58, "range": 13.0},
-		{"pos": Vector3(24.0, -5.5, -32.5), "col": Color(0.14, 0.52, 0.84), "energy": 0.42, "range": 10.0},
-		# Flooded Amber Vault warm ember pocket
-		{"pos": Vector3(37.2, -14.2, -10.8), "col": Color(1.0, 0.50, 0.14), "energy": 0.52, "range": 10.0},
+		{"pos": Vector3(0.0, 2.2, -1.2), "col": Color(0.18, 0.45, 0.65), "energy": 0.18, "range": 9.0},
+		{"pos": Vector3(-28.0, -10.5, -35.0), "col": Color(0.06, 0.22, 0.45), "energy": 0.08, "range": 7.0},
+		{"pos": Vector3(-8.0, -29.0, -51.5), "col": Color(0.04, 0.55, 0.52), "energy": 0.14, "range": 7.5},
+		{"pos": Vector3(24.0, 3.8, -32.0), "col": Color(0.55, 0.22, 0.85), "energy": 0.16, "range": 8.0},
+		{"pos": Vector3(37.2, -14.2, -10.8), "col": Color(0.95, 0.48, 0.14), "energy": 0.14, "range": 7.0},
 	]
 	for i in range(lights.size()):
 		var spec: Dictionary = lights[i]

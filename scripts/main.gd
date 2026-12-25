@@ -91,8 +91,10 @@ func _ready() -> void:
 	_player.tool_event.connect(_on_tool_event)
 	_player.respawned.connect(_on_respawned)
 
-	# Drop starting anchor piton near the cenote ledge so Ariadne's thread begins at base!
+	# Drop starting anchor piton & starter glowing stick right beside the cenote ledge
 	_guideline.place_piton(Vector3(-1.4, 1.35, 7.6))
+	var starter_gs := Glowstick.create(Vector3(0.9, 1.75, 7.8), Vector3(0.0, 0.0, 0.0), Color(0.14, 1.0, 0.80))
+	add_child(starter_gs)
 
 	# Procedural audio engine
 	_audio = DiveAudio.new()
@@ -116,29 +118,29 @@ func _setup_environment() -> void:
 	_world_env.name = "WorldEnvironment"
 	_env = Environment.new()
 
-	# Near-night deep indigo sky peeking softly through the cenote skylight
+	# Borderline pitch-black sky & void — only dropped glowsticks carve pools of light
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.008, 0.025, 0.068)
-	sky_mat.sky_horizon_color = Color(0.05, 0.14, 0.22)
-	sky_mat.ground_bottom_color = Color(0.002, 0.006, 0.012)
-	sky_mat.ground_horizon_color = Color(0.008, 0.02, 0.035)
+	sky_mat.sky_top_color = Color(0.001, 0.004, 0.012)
+	sky_mat.sky_horizon_color = Color(0.010, 0.028, 0.048)
+	sky_mat.ground_bottom_color = Color(0.0, 0.0, 0.0)
+	sky_mat.ground_horizon_color = Color(0.001, 0.004, 0.008)
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 
 	_env.background_mode = Environment.BG_SKY
 	_env.sky = sky
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color(0.01, 0.028, 0.055)
-	_env.ambient_light_energy = 0.004
+	_env.ambient_light_color = Color(0.0, 0.0, 0.0)
+	_env.ambient_light_energy = 0.0
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 
-	# Film-grade ACES tonemapping + rich blacks + jewel-like bioluminescent bloom
+	# Film-grade ACES tonemapping + true blacks + luminous glowstick bloom
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_exposure = 0.96
+	_env.tonemap_exposure = 0.92
 	_env.glow_enabled = true
-	_env.glow_intensity = 0.85
-	_env.glow_strength = 0.98
-	_env.glow_bloom = 0.22
+	_env.glow_intensity = 0.92
+	_env.glow_strength = 1.0
+	_env.glow_bloom = 0.24
 	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 
 	# Contact crevice depth via SSAO
@@ -147,17 +149,17 @@ func _setup_environment() -> void:
 	_env.ssao_intensity = 2.6
 	_env.ssao_power = 1.8
 
-	# Pitch-dark velvet volumetric mist — only your headlamp & glowsticks push it back!
+	# Pure abyssal darkness fog — glowsticks bloom beautifully inside the mist
 	_env.fog_enabled = true
 	_env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	_env.fog_light_color = Color(0.002, 0.008, 0.018)
-	_env.fog_density = 0.036
+	_env.fog_light_color = Color(0.0, 0.001, 0.003)
+	_env.fog_density = 0.032
 
 	_env.volumetric_fog_enabled = true
-	_env.volumetric_fog_density = 0.030
-	_env.volumetric_fog_albedo = Color(0.08, 0.26, 0.36)
-	_env.volumetric_fog_anisotropy = 0.72
-	_env.volumetric_fog_length = 42.0
+	_env.volumetric_fog_density = 0.024
+	_env.volumetric_fog_albedo = Color(0.06, 0.18, 0.26)
+	_env.volumetric_fog_anisotropy = 0.65
+	_env.volumetric_fog_length = 38.0
 
 	_world_env.environment = _env
 	add_child(_world_env)
@@ -166,8 +168,8 @@ func _setup_environment() -> void:
 func _setup_sunlight() -> void:
 	_sun = DirectionalLight3D.new()
 	_sun.name = "CenoteSun"
-	_sun.light_color = Color(0.58, 0.70, 0.80)
-	_sun.light_energy = 0.95
+	_sun.light_color = Color(0.42, 0.56, 0.72)
+	_sun.light_energy = 0.14
 	_sun.shadow_enabled = true
 	_sun.directional_shadow_max_distance = 72.0
 	_sun.rotation_degrees = Vector3(-74.0, -24.0, 0.0)
@@ -182,7 +184,7 @@ func _start_game() -> void:
 	_player.reset_camera_for_play()
 	_hud.set_mode(true, false)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	_hud.show_toast("DIVE INTO THE CENOTE  •  ACTIVATE 3 SURVEY BEACONS", Color(0.55, 0.95, 1.0), 4.5)
+	_hud.show_toast("PITCH DARK  •  THROW GLOWSTICKS [G / □] TO NAVIGATE", Color(0.28, 1.0, 0.84), 5.0)
 
 
 func _resume_game() -> void:
@@ -236,19 +238,19 @@ func _process(delta: float) -> void:
 	var target_vol_dens: float
 	var target_amb: float
 	if sub:
-		var shallow := Color(0.005, 0.032, 0.058)
-		var deep := Color(0.001, 0.003, 0.012)
+		var shallow := Color(0.001, 0.006, 0.012)
+		var deep := Color(0.0, 0.0, 0.002)
 		target_fog_col = shallow.lerp(deep, depth_norm)
-		target_fog_dens = lerpf(0.056, 0.078, depth_norm)
-		target_vol_dens = lerpf(0.042, 0.058, depth_norm)
-		target_amb = lerpf(0.012, 0.002, depth_norm)
+		target_fog_dens = lerpf(0.044, 0.058, depth_norm)
+		target_vol_dens = lerpf(0.030, 0.040, depth_norm)
+		target_amb = 0.0
 	else:
-		# Near-total cave darkness contrasting subtly against the hushed night-twilight cenote
-		var near_cenote := clampf(1.0 - Vector2(_player.global_position.x, _player.global_position.z).length() / 20.0, 0.0, 1.0)
-		target_fog_col = Color(0.001, 0.003, 0.007).lerp(Color(0.014, 0.040, 0.070), near_cenote)
-		target_fog_dens = lerpf(0.038, 0.020, near_cenote)
-		target_vol_dens = lerpf(0.028, 0.034, near_cenote)
-		target_amb = lerpf(0.004, 0.035, near_cenote)
+		# Borderline pitch-dark caverns — glowsticks are your sole lifeline
+		var near_cenote := clampf(1.0 - Vector2(_player.global_position.x, _player.global_position.z).length() / 16.0, 0.0, 1.0)
+		target_fog_col = Color(0.0, 0.0, 0.0).lerp(Color(0.003, 0.009, 0.016), near_cenote)
+		target_fog_dens = lerpf(0.034, 0.020, near_cenote)
+		target_vol_dens = lerpf(0.022, 0.028, near_cenote)
+		target_amb = 0.0
 
 	var k := clampf(delta * 4.5, 0.0, 1.0)
 	_env.fog_light_color = _env.fog_light_color.lerp(target_fog_col, k)
