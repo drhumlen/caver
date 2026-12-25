@@ -32,6 +32,8 @@ var _hum_lp: float = 0.0
 # Haunting minor Dorian humming motif ratios relative to depth-shifted root
 const HUM_NOTES := [1.0, 1.1892, 1.3348, 1.4983, 1.7818, 1.4983, 1.1892, 0.8909]
 var _note_idx: int = 0
+var _beat_time: float = 0.0
+var _beat_idx: int = 0
 
 # Low-pass filter state for ambient bed
 var _lp_state: float = 0.0
@@ -154,10 +156,38 @@ func _process(delta: float) -> void:
 				"freq": _rng.randf_range(860.0, 1650.0),
 			})
 
+	# Slow hypnotic musical pulse (~50 BPM -> slightly slower/heavier deeper down!)
+	var beat_len := lerpf(1.18, 1.42, depth_norm) if submerged else 1.55
+	_beat_time += delta
+	if _beat_time >= beat_len:
+		_beat_time -= beat_len
+		_beat_idx = (_beat_idx + 1) % 8
+		var water_root_b := lerpf(82.4, 48.9, depth_norm)
+		var root_b := lerpf(110.0, water_root_b, 1.0 if submerged else 0.0)
+		# Soft downbeat sub-thrum every 2 beats (eerie underwater pulse, never harsh)
+		if submerged and (_beat_idx % 2 == 0):
+			_voices.append({
+				"type": "pulse",
+				"t": 0.0,
+				"dur": 0.95,
+				"gain": lerpf(0.08, 0.16, depth_norm) * (1.25 if _beat_idx == 0 else 0.78),
+				"freq": root_b * (1.0 if _beat_idx == 0 else 0.75),
+			})
+		# Sparse ghostly glass-bell overtone on selected beats in the same minor Dorian scale
+		if _beat_idx == 0 or _beat_idx == 5:
+			var ratio: float = HUM_NOTES[(_note_idx + (0 if _beat_idx == 0 else 2)) % HUM_NOTES.size()]
+			_voices.append({
+				"type": "bell",
+				"t": 0.0,
+				"dur": 3.4,
+				"gain": 0.048 if submerged else 0.032,
+				"freq": root_b * ratio * (2.0 if _beat_idx == 0 else 3.0),
+			})
+
 	# Advance slow hypnotic humming music phrase (slides smoothly every 4-7s)
 	_note_timer -= delta
 	if _note_timer <= 0.0:
-		_note_timer = _rng.randf_range(4.8, 7.6)
+		_note_timer = beat_len * 4.0
 		_note_idx = (_note_idx + (1 if _rng.randf() < 0.72 else 2)) % HUM_NOTES.size()
 		_target_note_ratio = HUM_NOTES[_note_idx]
 
@@ -205,7 +235,7 @@ func _process(delta: float) -> void:
 		)
 		var hum_cut := lerpf(0.095, 0.042, _smooth_depth)
 		_hum_lp += (h_raw - _hum_lp) * hum_cut
-		var hum_swell := 0.55 + 0.45 * sin(_phase * 0.19)
+		var hum_swell := 0.58 + 0.42 * sin(_beat_idx * PI * 0.25 + _phase * 0.45)
 		var hum_gain := lerpf(0.065, 0.155, _smooth_sub) * (0.85 + 0.35 * _smooth_depth) * hum_swell
 
 		# Pressure weight swells dramatically deeper down
@@ -289,6 +319,12 @@ func _process(delta: float) -> void:
 						var env := exp(-p * 6.5) * sin(clampf(p * 6.0, 0.0, 1.0) * PI * 0.5)
 						var f := freq * (1.0 - 0.35 * p)
 						sample += sin(vt * TAU * f) * env * gain
+					"pulse":
+						var env := sin(clampf(p * 3.5, 0.0, 1.0) * PI * 0.5) * exp(-p * 3.8)
+						sample += (sin(vt * TAU * freq) * 0.8 + sin(vt * TAU * freq * 0.5) * 0.2) * env * gain
+					"bell":
+						var env := sin(clampf(p * 12.0, 0.0, 1.0) * PI * 0.5) * exp(-vt * 1.15)
+						sample += (sin(vt * TAU * freq) * 0.74 + sin(vt * TAU * freq * 2.0) * 0.18 + sin(vt * TAU * freq * 1.498) * 0.08) * env * gain
 			idx -= 1
 
 		sample = clampf(sample, -0.85, 0.85)
