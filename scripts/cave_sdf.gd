@@ -136,23 +136,27 @@ func _add_solid_ellipsoid(center: Vector3, radii: Vector3, smooth_k: float = 1.6
 
 
 func _build_layout() -> void:
-	# === 0. OUTSIDE KARST CLEARING & DESCENDING CAVE ENTRANCE ===
-	# Wide open-sky rocky basin so stars & flowing auroras frame the cave mouth!
-	_add_chamber(Vector3(0.0, 21.0, 29.0), Vector3(19.5, 16.0, 15.0), 4.0)
-	# Break clearing cleanly straight out through the sky roof & south/east/west rims
-	_add_tunnel(Vector3(0.0, 14.0, 29.5), Vector3(0.0, 36.0, 30.5), 18.0, 22.0, 3.2)
-	# Solid gentle outside ground shelf around Y=9.8 so spawn is open & flat
-	_add_solid_ellipsoid(Vector3(0.0, 7.2, 28.5), Vector3(18.5, 3.0, 13.5), 1.8)
-	# Dramatic wide rocky cave opening descending smoothly down to the Cenote ledge!
+	# === 0. OUTSIDE KARST CLEARING & SPIRALING CAVE ENTRANCE ===
+	# Wide open-sky rocky basin centered south of Z=22.5 so rock roof stays solid over the spiral!
+	_add_chamber(Vector3(0.0, 22.0, 32.0), Vector3(19.5, 14.5, 10.5), 3.2)
+	# Break clearing cleanly out through the sky roof (north edge squarely behind Z=21.5)
+	_add_tunnel(Vector3(0.0, 15.0, 33.5), Vector3(0.0, 36.0, 34.5), 12.2, 16.0, 3.0)
+	# Solid gentle outside ground shelf around Y=10.2 meeting the tunnel lip seamlessly (zero drop!)
+	_add_solid_ellipsoid(Vector3(0.0, 7.6, 29.8), Vector3(18.5, 2.8, 10.5), 1.4)
+	# Tight, claustrophobic, steepish spiraling slope descending continuously to the Cenote ledge!
 	_add_chain(
 		[
-			Vector3(0.0, 12.8, 22.0),
-			Vector3(0.0, 10.6, 18.2),
-			Vector3(0.0, 7.8, 14.5),
-			Vector3(0.0, 4.8, 11.2),
+			Vector3(0.0, 12.6, 23.0),
+			Vector3(-2.6, 11.5, 21.4),
+			Vector3(-6.2, 10.3, 20.6),
+			Vector3(-9.6, 8.9, 19.0),
+			Vector3(-11.2, 7.4, 16.0),
+			Vector3(-9.8, 5.9, 12.8),
+			Vector3(-6.8, 4.7, 10.6),
+			Vector3(-3.6, 3.8, 10.4),
 		],
-		[5.2, 4.4, 4.2, 4.8],
-		2.5
+		[2.55, 2.25, 2.15, 2.15, 2.15, 2.20, 2.30, 2.45],
+		1.35
 	)
 
 	# === 1. CENOTE ENTRANCE BASIN & OPEN SKYLIGHT ===
@@ -160,8 +164,8 @@ func _build_layout() -> void:
 	_add_chamber(Vector3(0.0, -1.0, 0.0), Vector3(11.5, 6.8, 11.0), 3.6)
 	# Vertical skylight opening breaking out through the roof at Y=22
 	_add_tunnel(Vector3(0.0, 1.5, -1.0), Vector3(0.0, 26.0, -2.5), 8.2, 6.2, 3.0)
-	# Dry sunlit entry cavern alcove on the south side (spawn ledge)
-	_add_chamber(Vector3(0.0, 4.6, 10.2), Vector3(8.5, 4.6, 6.8), 2.8)
+	# Dry sunlit entry cavern alcove on the south side (kept compact so spiral stays rock-walled!)
+	_add_chamber(Vector3(0.0, 4.2, 10.2), Vector3(7.4, 4.2, 5.6), 2.0)
 	# Solid limestone landing shelf so spawn is reliably dry above Y=1.0
 	_add_solid_ellipsoid(Vector3(0.0, -0.35, 10.8), Vector3(7.4, 1.85, 4.9), 1.6)
 	# Wide, gentle sloping dive ramp from the pool straight up onto the cenote ledge

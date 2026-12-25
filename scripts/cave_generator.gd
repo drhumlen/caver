@@ -219,11 +219,11 @@ func _build_icicles(seed_val: int) -> void:
 	add_child(container)
 
 	var zones := [
-		{"c": Vector3(0.0, 13.8, 22.8), "r": 5.2, "n": 24}, # Cave entrance arch curtain!
-		{"c": Vector3(0.0, 11.2, 18.0), "r": 4.2, "n": 18}, # Entrance descending mouth
-		{"c": Vector3(0.0, 5.5, 9.2), "r": 7.0, "n": 22},   # Cenote ledge ceiling
-		{"c": Vector3(22.0, 5.8, -5.0), "r": 7.5, "n": 22}, # Echoing Arch ceiling
-		{"c": Vector3(-8.0, 3.2, -22.0), "r": 5.2, "n": 16},# Breathing Dome ceiling
+		{"c": Vector3(0.0, 13.0, 22.8), "r": 3.0, "n": 18},  # Cave entrance arch curtain!
+		{"c": Vector3(-9.6, 9.6, 18.8), "r": 2.4, "n": 12},  # Spiraling throat ceiling
+		{"c": Vector3(0.0, 5.5, 9.2), "r": 7.0, "n": 22},    # Cenote ledge ceiling
+		{"c": Vector3(22.0, 5.8, -5.0), "r": 7.5, "n": 22},  # Echoing Arch ceiling
+		{"c": Vector3(-8.0, 3.2, -22.0), "r": 5.2, "n": 16}, # Breathing Dome ceiling
 	]
 	for z in zones:
 		var c: Vector3 = z["c"]
@@ -812,8 +812,8 @@ func _build_cave_fireflies(seed_val: int) -> void:
 	var dot_tex := PropMeshes.make_soft_dot_texture(48, 0.32)
 
 	var spots := [
-		{"c": Vector3(0.0, 12.6, 25.0), "r": 7.5, "n": 6},  # Outside clearing under auroras
-		{"c": Vector3(0.0, 7.6, 15.0), "r": 3.5, "n": 3},   # Cave entrance slope
+		{"c": Vector3(0.0, 12.6, 26.2), "r": 6.5, "n": 6},  # Outside clearing under auroras
+		{"c": Vector3(-9.8, 7.2, 16.0), "r": 2.0, "n": 3},  # Spiraling entrance slope
 		{"c": Vector3(0.0, 3.2, 8.8), "r": 4.2, "n": 3},    # Cenote dry alcove
 		{"c": Vector3(22.0, 5.5, -5.0), "r": 5.8, "n": 4},  # Echoing Arch dry gallery
 		{"c": Vector3(24.0, 3.8, -31.8), "r": 6.5, "n": 4}, # Crystal Cathedral air dome

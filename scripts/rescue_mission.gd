@@ -32,7 +32,7 @@ func build_mission(sdf: CaveSDF) -> void:
 func _build_red_flares(sdf: CaveSDF) -> void:
 	# Strictly ONLY 5 rare red rescue flares guiding from OUTSIDE cave mouth down to -52m!
 	var flare_targets := [
-		Vector3(1.6, 11.4, 19.8),     # 1. Outside cave entrance threshold
+		Vector3(-0.6, 11.4, 21.8),    # 1. Outside cave entrance spiral threshold
 		Vector3(-4.2, -2.5, -4.0),    # 2. West Siphon water entry
 		Vector3(-26.8, -14.2, -31.8), # 3. Sunken Column Hall threshold
 		Vector3(-26.8, -39.0, -47.8), # 4. Deep inside Abyssal Chimney (-39m)

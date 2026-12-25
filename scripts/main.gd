@@ -247,7 +247,7 @@ func _process(delta: float) -> void:
 	if not _playing:
 		# Gentle cinematic 3rd-person orbit framing our diver, cave mouth, and aurora sky!
 		_preview_time += delta
-		_player.camera_rig.rotation = Vector3(0.11 + sin(_preview_time * 0.22) * 0.025, sin(_preview_time * 0.30) * 0.24, 0.0)
+		_player.camera_rig.rotation = Vector3(0.12 + sin(_preview_time * 0.22) * 0.025, sin(_preview_time * 0.30) * 0.24, 0.0)
 		_player.spring_arm.spring_length = 4.6
 		return
 
