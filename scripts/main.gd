@@ -252,8 +252,9 @@ func _process(delta: float) -> void:
 		return
 
 	# Dynamically shift fog & ambient between serene dry cave air and dark glowing underwater depths
-	var cam_y := _player.camera.global_position.y
-	var sub := cam_y < CaveSDF.WATER_LEVEL
+	var cam_pos := _player.camera.global_position
+	var cam_y := cam_pos.y
+	var sub := _cave.sdf.is_underwater(cam_pos)
 	var depth_norm := clampf(maxf(CaveSDF.WATER_LEVEL - cam_y, 0.0) / 52.0, 0.0, 1.0)
 	_audio.submerged = sub
 	_audio.depth_norm = depth_norm

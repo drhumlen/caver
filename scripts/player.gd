@@ -500,9 +500,9 @@ func _physics_process(delta: float) -> void:
 	var want_down := Input.is_action_pressed("move_down") or pad_down
 	var sprinting := Input.is_action_pressed("sprint") or Input.is_joy_button_pressed(0, JOY_BUTTON_LEFT_STICK)
 
-	# Determine submerged state from diver head height (and separate camera post-FX check!)
+	# Determine submerged state using CaveSDF.is_underwater() so deep air-filled caverns are truly breathable!
 	var diver_head_y := global_position.y + 0.36
-	var now_submerged := diver_head_y < CaveSDF.WATER_LEVEL
+	var now_submerged := _cave.sdf.is_underwater(Vector3(global_position.x, diver_head_y, global_position.z))
 	if now_submerged != is_submerged:
 		is_submerged = now_submerged
 		_splash_flash = 0.85
@@ -709,7 +709,7 @@ func _physics_process(delta: float) -> void:
 			_cave.set_sonar(_sonar_origin, -10.0, 0.0)
 
 	# Fullscreen underwater post-FX reacts to ACTUAL camera position!
-	var cam_sub := camera.global_position.y < CaveSDF.WATER_LEVEL
+	var cam_sub := _cave.sdf.is_underwater(camera.global_position)
 	_splash_flash = maxf(0.0, _splash_flash - delta * 2.4)
 	var depth := maxf(CaveSDF.WATER_LEVEL - global_position.y, 0.0)
 	var elevation := global_position.y - CaveSDF.WATER_LEVEL
