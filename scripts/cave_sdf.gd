@@ -46,7 +46,7 @@ var entrance_mouth: Vector3 = Vector3(0.0, 13.0, 22.8)
 var entrance_flare: Vector3 = Vector3(-0.6, 11.4, 21.8)
 var survivor_pos: Vector3 = Vector3(-26.8, -51.4, -59.2)
 var flare_positions: Array[Vector3] = []
-var air_caverns: Array[Dictionary] = [] # [{name, center, radii}] deep massive air-filled domes!
+var vast_caverns: Array[Dictionary] = [] # [{name, center, radii}] colossal flooded deep cathedrals!
 var extra_branch_count: int = 0
 
 # Primitive carving records (negative space)
@@ -536,9 +536,9 @@ func _build_layout() -> void:
 	)
 	_add_pillar_w(Vector3(41.0, -23.0, -14.0), Vector3(40.2, -7.5, -13.2), 1.5, 1.4)
 
-	# === 12. COLOSSAL DEEP AIR-FILLED CAVERNS (breathable sanctuaries deep underground!) ===
-	air_caverns.clear()
-	# Cavern A: "THE GREAT HOLLOW" — vast dry cathedral off Sunken Column Hall (~40m wide x 28m tall)
+	# === 12. COLOSSAL FLOODED DEEP CATHEDRALS (massive open underwater voids!) ===
+	vast_caverns.clear()
+	# Cavern A: "THE GREAT HOLLOW" — vast flooded cathedral off Sunken Column Hall (~40m wide x 28m tall)
 	var hollow_local := Vector3(-50.0, -20.0, -34.0)
 	var hollow_r_local := Vector3(
 		_layout_rng.randf_range(18.0, 22.0),
@@ -548,9 +548,7 @@ func _build_layout() -> void:
 	var hollow_world := to_world(hollow_local)
 	var hollow_radii := Vector3(hollow_r_local.x * xz_scale, hollow_r_local.y, hollow_r_local.z * xz_scale)
 	_add_chamber(hollow_world, hollow_radii, 4.2)
-	# Flattish solid limestone terrace floor inside the dome so players walk easily
 	_add_solid_ellipsoid(hollow_world - Vector3(0.0, hollow_radii.y * 0.72, 0.0), Vector3(hollow_radii.x * 0.92, 3.8, hollow_radii.z * 0.92), 2.0)
-	# Dramatic towering karst pillars framing the massive cavern
 	for pi in range(3):
 		var pa := float(pi) * (TAU / 3.0) + _layout_rng.randf_range(-0.35, 0.35)
 		var pr := hollow_radii.x * _layout_rng.randf_range(0.32, 0.56)
@@ -562,7 +560,6 @@ func _build_layout() -> void:
 			_layout_rng.randf_range(1.6, 2.5),
 			1.8
 		)
-	# Tight flooded squeeze climbing smoothly into the Great Hollow's dry ledge!
 	_add_chain_w(
 		[
 			Vector3(-36.5, -12.5, -35.0),
@@ -573,9 +570,9 @@ func _build_layout() -> void:
 		1.8,
 		0.5
 	)
-	air_caverns.append({"name": "THE GREAT HOLLOW", "center": hollow_world, "radii": hollow_radii})
+	vast_caverns.append({"name": "THE GREAT HOLLOW", "center": hollow_world, "radii": hollow_radii})
 
-	# Cavern B: "THE ABYSSAL VAULT" — colossal deep cathedral off Bio Grotto (~46m wide x 31m tall)
+	# Cavern B: "THE ABYSSAL VAULT" — colossal flooded deep cathedral off Bio Grotto (~46m wide x 31m tall)
 	var vault_deep_local := Vector3(28.0, -43.5, -56.0)
 	var vault_r_local := Vector3(
 		_layout_rng.randf_range(21.0, 25.0),
@@ -597,7 +594,6 @@ func _build_layout() -> void:
 			_layout_rng.randf_range(1.8, 2.8),
 			1.9
 		)
-	# Winding approach tunnel from Bio Grotto into the Abyssal Vault
 	_add_chain_w(
 		[
 			Vector3(5.0, -48.4, -50.8),
@@ -608,7 +604,7 @@ func _build_layout() -> void:
 		1.9,
 		0.5
 	)
-	air_caverns.append({"name": "THE ABYSSAL VAULT", "center": vault_deep_world, "radii": vault_deep_radii})
+	vast_caverns.append({"name": "THE ABYSSAL VAULT", "center": vault_deep_world, "radii": vault_deep_radii})
 
 	# === 5 RARE RED RESCUE FLARES (world-space transformed!) ===
 	flare_positions = [
@@ -652,21 +648,13 @@ func _build_layout() -> void:
 		{"name": "CRYSTAL CATHEDRAL", "pos": crystal_world, "radius": 15.5},
 		{"name": "AMBER VAULT", "pos": vault_world, "radius": 12.5},
 	]
-	for ac in air_caverns:
-		zones.append({"name": ac["name"], "pos": ac["center"], "radius": maxf(ac["radii"].x, ac["radii"].z) * 1.05})
+	for vc in vast_caverns:
+		zones.append({"name": vc["name"], "pos": vc["center"], "radius": maxf(vc["radii"].x, vc["radii"].z) * 1.05})
 
 
 func is_underwater(p: Vector3) -> bool:
-	"""True if world point p is submerged below WATER_LEVEL and NOT inside a deep air-filled cavern."""
-	if p.y >= WATER_LEVEL:
-		return false
-	for ac in air_caverns:
-		var rel: Vector3 = p - ac["center"]
-		var r: Vector3 = ac["radii"]
-		var q := Vector3(rel.x / maxf(r.x, 1.0), rel.y / maxf(r.y, 1.0), rel.z / maxf(r.z, 1.0))
-		if q.length_squared() < 1.02:
-			return false
-	return true
+	"""Everything below WATER_LEVEL is flooded underwater for continuous, seamless cave diving."""
+	return p.y < WATER_LEVEL
 
 
 func get_zone_name(pos: Vector3) -> String:

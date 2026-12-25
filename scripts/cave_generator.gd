@@ -316,10 +316,10 @@ func _build_speleothems(seed_val: int) -> void:
 		{"c": sdf.to_world(Vector3(-16.0, -8.5, -15.0)), "r": 6.5, "n": 18, "up": false, "down": true},
 	]
 
-	for ac in sdf.air_caverns:
+	for vc in sdf.vast_caverns:
 		anchor_zones.append({
-			"c": ac["center"],
-			"r": ac["radii"].x * 0.72,
+			"c": vc["center"],
+			"r": vc["radii"].x * 0.72,
 			"n": 42,
 			"up": true,
 			"down": true,
@@ -521,6 +521,8 @@ func _build_underwater_pebbles(seed_val: int) -> void:
 		{"c": sdf.vault_world, "r": 8.2, "n": 40},
 		{"c": sdf.survivor_pos, "r": 4.2, "n": 24},
 	]
+	for vc in sdf.vast_caverns:
+		zones.append({"c": vc["center"] - Vector3(0.0, vc["radii"].y * 0.25, 0.0), "r": vc["radii"].x * 0.75, "n": 55})
 
 	var xforms: Array[Transform3D] = []
 	var colors: Array[Color] = []
@@ -906,8 +908,6 @@ func _build_cave_fireflies(seed_val: int) -> void:
 		{"c": sdf.to_world_dry(Vector3(22.0, 5.5, -5.0)), "r": 5.8, "n": 4}, # Echoing Arch dry gallery
 		{"c": sdf.crystal_world + Vector3(0.0, 5.8, 0.0), "r": 6.5, "n": 4}, # Crystal Cathedral air dome
 	]
-	for ac in sdf.air_caverns:
-		spots.append({"c": ac["center"] - Vector3(0.0, ac["radii"].y * 0.25, 0.0), "r": ac["radii"].x * 0.55, "n": 7})
 
 	var container := Node3D.new()
 	container.name = "CaveFireflies"
@@ -922,12 +922,8 @@ func _build_cave_fireflies(seed_val: int) -> void:
 		var ff_count := maxi(0, int(round(float(s["n"]) * theme.firefly_mult)))
 		for _i in range(ff_count):
 			var pos := c + Vector3(rng.randf_range(-rad, rad), rng.randf_range(-0.6, 1.8), rng.randf_range(-rad, rad))
-			# Keep strictly inside dry open air (above water + 0.9m outside, or anywhere inside deep air caverns!)
-			if sdf.is_underwater(pos):
-				continue
-			if pos.y >= CaveSDF.WATER_LEVEL - 0.5 and pos.y < CaveSDF.WATER_LEVEL + 0.9:
-				continue
-			if sdf.evaluate(pos) >= -0.35:
+			# Keep strictly above water and inside open space!
+			if pos.y < CaveSDF.WATER_LEVEL + 0.9 or sdf.evaluate(pos) >= -0.35:
 				continue
 
 			var col := theme.firefly_color_a if rng.randf() < 0.6 else theme.firefly_color_b

@@ -45,6 +45,10 @@ func build_all(sdf: CaveSDF, seed_val: int = 1337) -> void:
 		# Deep Bio Grotto (-49m): rare silent Cobalt Glidefish cruising the abyss!
 		{"c": sdf.bio_world + Vector3(0.0, 1.5, 0.0), "r": 6.2, "yr": 2.4, "n": 4, "mesh": mesh_glide, "mat": mat_glide, "spd": 0.56, "shy": 4.5, "wag": 4.2},
 	]
+	# Also populate colossal deep flooded cathedrals with serene fish!
+	for vc in sdf.vast_caverns:
+		habitats.append({"c": vc["center"], "r": vc["radii"].x * 0.52, "yr": 4.0, "n": 7, "mesh": mesh_glide, "mat": mat_glide, "spd": 0.52, "shy": 4.5, "wag": 4.0})
+		habitats.append({"c": vc["center"] + Vector3(0.0, -2.5, 0.0), "r": vc["radii"].x * 0.45, "yr": 3.0, "n": 8, "mesh": mesh_darter, "mat": mat_darter, "spd": 0.72, "shy": 3.8, "wag": 5.8})
 
 	for h in habitats:
 		var home: Vector3 = h["c"]
