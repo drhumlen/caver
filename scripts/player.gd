@@ -331,7 +331,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_cycle_glow_color(1)
 			JOY_BUTTON_RIGHT_STICK: # R3: Sonar Ping
 				_trigger_sonar()
-			JOY_BUTTON_BACK: # Share/Select: Rescue / Interact
+			JOY_BUTTON_BACK, JOY_BUTTON_TOUCHPAD: # Share / Touchpad click: Rescue / Activate Beacon
 				_try_interact()
 
 
@@ -691,10 +691,14 @@ func _physics_process(delta: float) -> void:
 			_try_interact()
 		else:
 			can_interact = true
-			interact_label = "RESCUE MISSING DIVER [E]"
+			interact_label = "RESCUE DIVER  ·  E / TOUCHPAD"
 	elif not nearest.is_empty() and nearest["dist"] < 3.8:
-		can_interact = true
-		interact_label = "ACTIVATE %s [E]" % nearest["name"].to_upper()
+		# Auto-activate survey beacons on close touch (< 2.2m) so controllers never get stuck
+		if nearest["dist"] < 2.2:
+			_try_interact()
+		else:
+			can_interact = true
+			interact_label = "ACTIVATE %s  ·  E / TOUCHPAD" % nearest["name"].to_upper()
 
 	# Detect claustrophobic tight squeeze corridors via SDF clearance
 	var clearance := -_cave.sdf.evaluate(global_position)

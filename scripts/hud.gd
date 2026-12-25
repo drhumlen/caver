@@ -330,7 +330,7 @@ func _build_pause_overlay() -> void:
 		["Glowstick", "G / Wheel", "□ / ←"],
 		["Camera Dist.", "- / +", "↑ / ↓"],
 		["Sonar Ping", "V / Tab", "R3"],
-		["Rescue / Interact", "E (or swim close)", "Swim close / Share"],
+		["Rescue / Interact", "E (or swim close)", "Touchpad / Share / Close"],
 	]
 	for ri in range(rows.size()):
 		var row: Array = rows[ri]
@@ -475,23 +475,27 @@ func _draw_dive_hud() -> void:
 		_hud_layer.draw_rect(Rect2(bx, by, bw, 3.0), Color(1.0, 1.0, 1.0, 0.12))
 		_hud_layer.draw_rect(Rect2(bx, by, bw * ox_pct, 3.0), ox_col)
 
-	# 5. Bottom-Right: flat minimal keycap line cleanly to the left of the Depth-O-Meter!
+	# 5. Bottom-Right: tiny, delicate right-aligned action legend (zero boxes, soft opacity!)
 	var beam_names := ["OFF", "SPOT", "FLOOD"]
-	var items := [
-		{"txt": "G/□ %d %s" % [_state["glowsticks"], _state["glow_color_name"]], "col": _state["glow_color"]},
-		{"txt": "F/R %s" % beam_names[_state["beam_mode"]], "col": C_CYAN if _state["beam_mode"] > 0 else C_MUTED},
-		{"txt": "↑↓ %.1fM" % _state.get("cam_dist", 3.85), "col": C_MUTED},
-		{"txt": "V %s" % ("SONAR" if _state["sonar_ready"] else "···"), "col": C_MINT if _state["sonar_ready"] else C_MUTED},
+	var micro_rows := [
+		{"col": _state["glow_color"], "val": "%d %s" % [_state["glowsticks"], _state["glow_color_name"]], "key": "G · □"},
+		{"col": _state["glow_color"], "val": "COLOR", "key": "WHL · ←"},
+		{"col": C_CYAN if _state["beam_mode"] > 0 else C_MUTED, "val": beam_names[_state["beam_mode"]], "key": "F/R · △/→"},
+		{"col": C_MINT if _state["sonar_ready"] else C_MUTED, "val": "SONAR" if _state["sonar_ready"] else "···", "key": "V · R3"},
+		{"col": C_MUTED, "val": "%.1fM" % _state.get("cam_dist", 3.85), "key": "+/- · ↑↓"},
 	]
-	var cur_x := s.x - pad - 56.0
-	var gy := s.y - pad - 4.0
-	for i in range(items.size() - 1, -1, -1):
-		var it: Dictionary = items[i]
-		var tw := _w(it["txt"], 10)
-		var tx := cur_x - tw
-		_t(Vector2(tx, gy), it["txt"], 10, C_IVORY)
-		_hud_layer.draw_rect(Rect2(tx - 9.0, gy - 6.0, 4.0, 4.0), it["col"])
-		cur_x = tx - 22.0
+	var right_edge := s.x - pad - 18.0
+	var key_col_w := 56.0
+	var val_right_x := right_edge - key_col_w - 8.0
+	var row_h := 14.0
+	var start_y := s.y - pad - float(micro_rows.size() - 1) * row_h - 2.0
+	for i in range(micro_rows.size()):
+		var r: Dictionary = micro_rows[i]
+		var ry := start_y + float(i) * row_h
+		var vw := _w(r["val"], 9)
+		_t(Vector2(right_edge - key_col_w, ry), r["key"], 9, Color(C_MUTED.r, C_MUTED.g, C_MUTED.b, 0.56))
+		_t(Vector2(val_right_x - vw, ry), r["val"], 9, Color(C_IVORY.r, C_IVORY.g, C_IVORY.b, 0.80))
+		_hud_layer.draw_rect(Rect2(val_right_x - vw - 7.5, ry - 5.2, 3.5, 3.5), Color(r["col"].r, r["col"].g, r["col"].b, 0.85))
 
 	# 6. Right Edge: ultra-clean 1px hairline Depth-O-Meter
 	var depth: float = _state["depth"]

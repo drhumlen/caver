@@ -210,11 +210,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				_resume_game()
 			else:
 				_pause_game()
-	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START and _playing:
-		if _paused:
+	if event is InputEventJoypadButton and event.pressed and _playing:
+		if event.button_index == JOY_BUTTON_START:
+			if _paused:
+				_resume_game()
+			else:
+				_pause_game()
+		elif _paused and (event.button_index == JOY_BUTTON_A or event.button_index == JOY_BUTTON_B):
 			_resume_game()
-		else:
-			_pause_game()
 	if _playing and not _paused and event is InputEventMouseButton and event.pressed:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
