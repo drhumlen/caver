@@ -134,11 +134,18 @@ func _build_title_overlay() -> void:
 	vbox.add_child(title)
 
 	var sub := Label.new()
-	sub.text = "SUBTERRANEAN CAVE EXPLORATION & DIVING SIMULATION"
+	sub.text = "SEARCH & RESCUE  •  DEEP SUBTERRANEAN DIVE"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_font_size_override("font_size", 14)
-	sub.add_theme_color_override("font_color", Color(0.45, 0.88, 0.96, 0.92))
+	sub.add_theme_color_override("font_color", Color(1.0, 0.42, 0.34, 0.95))
 	vbox.add_child(sub)
+
+	var brief := Label.new()
+	brief.text = "A diver is trapped deep in the flooded cave maze. Follow the few faint red flares\nthrough pitch-black tunnels and water, reach them, and escort them back to the surface."
+	brief.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	brief.add_theme_font_size_override("font_size", 12)
+	brief.add_theme_color_override("font_color", Color(0.76, 0.88, 0.92, 0.82))
+	vbox.add_child(brief)
 
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 18)
@@ -250,16 +257,20 @@ func _draw_dive_hud() -> void:
 	_hud_layer.draw_line(Vector2(cx - tw * 0.5 - 16, 48), Vector2(cx + tw * 0.5 + 16, 48), Color(0.32, 0.92, 1.0, 0.45), 1.5)
 	_hud_layer.draw_string(_font, Vector2(cx - tw * 0.5, 38), top_line, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.88, 0.98, 1.0, 0.92))
 
-	# Beacon progress pips underneath zone bar
-	var b_done: int = _state["beacons_done"]
-	var b_tot: int = _state["beacons_total"]
-	var b_label := "BEACONS %d/%d" % [b_done, b_tot]
-	var bw := _font.get_string_size(b_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-	_hud_layer.draw_string(_font, Vector2(cx - bw * 0.5 - 24, 66), b_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, dim)
-	for i in range(b_tot):
-		var px := cx + bw * 0.5 - 12 + i * 14
-		var pcol := Color(0.28, 1.0, 0.80, 0.95) if i < b_done else Color(0.55, 0.72, 0.78, 0.35)
-		_hud_layer.draw_circle(Vector2(px, 62), 4.2, pcol)
+	# Search & Rescue objective readout directly under zone bar
+	var mission: Dictionary = _state.get("mission", {})
+	var m_phase: int = mission.get("phase", 0)
+	var m_dist: float = mission.get("dist", 0.0)
+	var m_label := "MISSION: FIND MISSING DIVER  •  FOLLOW RED FLARES"
+	var m_col := Color(1.0, 0.42, 0.34, 0.92)
+	if m_phase == 1:
+		m_label = "ESCORT SURVIVOR TO CENOTE SURFACE  •  %.0fm" % m_dist
+		m_col = Color(0.28, 1.0, 0.68, 0.96)
+	elif m_phase == 2:
+		m_label = "RESCUE COMPLETE  •  SURVIVOR SAFE"
+		m_col = Color(0.45, 1.0, 0.80, 0.96)
+	var mlw := _font.get_string_size(m_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	_hud_layer.draw_string(_font, Vector2(cx - mlw * 0.5, 68), m_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, m_col)
 
 	# 3. Oxygen Meter — dramatic wide center-bottom diving gauge when submerged
 	#    Colors shift Blue -> Green -> Yellow -> Orange -> Red as O2 depletes!
@@ -334,12 +345,12 @@ func _draw_dive_hud() -> void:
 	# 4b. Dedicated Vertical Depth-O-Meter Gauge along right side!
 	_draw_depth_o_meter(s, elev, depth, _state.get("max_depth", 0.0))
 
-	# 5. Sonar nearest-beacon bearing hint (appears briefly after V ping!)
-	if _state["sonar_hint"] and not _state["nearest_beacon"].is_empty():
-		var nb: Dictionary = _state["nearest_beacon"]
-		var msg := "SONAR CONTACT: %s  •  %.0fm" % [nb["name"].to_upper(), nb["dist"]]
-		var mw := _font.get_string_size(msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-		_hud_layer.draw_string(_font, Vector2(cx - mw * 0.5, s.y - 116), msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.28, 0.96, 1.0, 0.95))
+	# 5. Sonar distance ping readout (shows distance to Missing Diver or Surface!)
+	if _state["sonar_hint"] and not mission.is_empty():
+		var s_msg := "SONAR PING: MISSING DIVER  •  %.0fm DEEP" % m_dist if m_phase == 0 else "SONAR PING: CENOTE SURFACE  •  %.0fm" % m_dist
+		var s_col := Color(1.0, 0.42, 0.34, 0.95) if m_phase == 0 else Color(0.28, 1.0, 0.72, 0.95)
+		var mw := _font.get_string_size(s_msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		_hud_layer.draw_string(_font, Vector2(cx - mw * 0.5, s.y - 116), s_msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, s_col)
 
 	# 6. Interact prompt when near beacon
 	if _state["can_interact"]:

@@ -46,6 +46,7 @@ var camera: Camera3D
 
 var _cave: CaveGenerator
 var _guideline: GuidelineSystem
+var _rescue: RescueMission
 var _bubbles: GPUParticles3D
 var _silt: GPUParticles3D
 var _marine_snow: GPUParticles3D
@@ -72,10 +73,11 @@ var _refill_sfx_done: bool = true
 var _cur_submerged: float = 0.0
 
 
-func setup(cave: CaveGenerator, guideline: GuidelineSystem, fx_material: ShaderMaterial) -> void:
+func setup(cave: CaveGenerator, guideline: GuidelineSystem, fx_material: ShaderMaterial, rescue: RescueMission = null) -> void:
 	_cave = cave
 	_guideline = guideline
 	_fx_mat = fx_material
+	_rescue = rescue
 
 	position = _spawn_pos
 	_yaw = 0.0
@@ -319,6 +321,11 @@ func _undo_piton() -> void:
 
 
 func _try_interact() -> void:
+	if _rescue and _rescue.try_rescue(global_position):
+		# Emergency buddy-air transfer refills your O2 tank for the ascent!
+		oxygen = MAX_OXYGEN
+		tool_event.emit("beacon")
+		return
 	var bname := _cave.try_activate_beacon(global_position)
 	if bname != "":
 		tool_event.emit("beacon")
@@ -578,7 +585,10 @@ func _physics_process(delta: float) -> void:
 	var nearest := _cave.get_nearest_unactivated_beacon(global_position)
 	var can_interact := false
 	var interact_label := ""
-	if not nearest.is_empty() and nearest["dist"] < 3.8:
+	if _rescue and _rescue.is_player_near_survivor(global_position):
+		can_interact = true
+		interact_label = "RESCUE MISSING DIVER [E / ↑]"
+	elif not nearest.is_empty() and nearest["dist"] < 3.8:
 		can_interact = true
 		interact_label = "ACTIVATE %s [E / ↑]" % nearest["name"].to_upper()
 
@@ -587,11 +597,16 @@ func _physics_process(delta: float) -> void:
 	var in_squeeze := clearance > 0.0 and clearance < 1.55
 	var pressure_bar := 1.0 + depth * 0.1
 
+	var mission_info: Dictionary = {}
+	if _rescue:
+		mission_info = _rescue.update_mission(delta, active, global_position, _smooth_yaw, max_depth_reached)
+
 	state_changed.emit({
 		"oxygen_pct": o2_pct,
 		"oxygen_sec": oxygen,
 		"pressure_bar": pressure_bar,
 		"in_squeeze": in_squeeze,
+		"mission": mission_info,
 		"depth": depth,
 		"elevation": elevation,
 		"max_depth": max_depth_reached,

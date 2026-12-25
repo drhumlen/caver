@@ -10,6 +10,7 @@ var _env: Environment
 var _sun: DirectionalLight3D
 var _cave: CaveGenerator
 var _guideline: GuidelineSystem
+var _rescue: RescueMission
 var _player: DiverPlayer
 var _audio: DiveAudio
 var _hud: DiveHUD
@@ -80,11 +81,19 @@ func _ready() -> void:
 	fx_rect.material = _fx_mat
 	fx_layer.add_child(fx_rect)
 
+	# Search & Rescue mission (rare red flare breadcrumb trail + missing diver deep in abyss)
+	_rescue = RescueMission.new()
+	_rescue.name = "RescueMission"
+	add_child(_rescue)
+	_rescue.build_mission(_cave.sdf)
+	_rescue.survivor_rescued.connect(_on_survivor_rescued)
+	_rescue.mission_complete.connect(_on_mission_complete)
+
 	# Player controller
 	_player = DiverPlayer.new()
 	_player.name = "DiverPlayer"
 	add_child(_player)
-	_player.setup(_cave, _guideline, _fx_mat)
+	_player.setup(_cave, _guideline, _fx_mat, _rescue)
 	_player.state_changed.connect(_on_player_state)
 	_player.splash_occurred.connect(_on_splash)
 	_player.sonar_triggered.connect(_on_sonar)
@@ -184,7 +193,7 @@ func _start_game() -> void:
 	_player.reset_camera_for_play()
 	_hud.set_mode(true, false)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	_hud.show_toast("PITCH DARK  •  THROW GLOWSTICKS [G / □] TO NAVIGATE", Color(0.28, 1.0, 0.84), 5.0)
+	_hud.show_toast("SEARCH & RESCUE  •  FOLLOW THE RED FLARES INTO THE ABYSS", Color(1.0, 0.36, 0.28), 5.5)
 
 
 func _resume_game() -> void:
@@ -284,6 +293,16 @@ func _on_respawned() -> void:
 
 func _on_beacon_activated(count: int, total: int, beacon_name: String) -> void:
 	if count >= total:
-		_hud.show_toast("ALL %d SURVEY BEACONS ACTIVATED!  EXPEDITION COMPLETE" % total, Color(0.28, 1.0, 0.72), 6.0)
+		_hud.show_toast("ALL %d SURVEY BEACONS ACTIVATED" % total, Color(0.28, 1.0, 0.72), 4.5)
 	else:
-		_hud.show_toast("%s ACTIVATED (%d/%d)" % [beacon_name.to_upper(), count, total], Color(0.32, 0.96, 1.0), 4.2)
+		_hud.show_toast("%s ACTIVATED (%d/%d)" % [beacon_name.to_upper(), count, total], Color(0.32, 0.96, 1.0), 4.0)
+
+
+func _on_survivor_rescued() -> void:
+	_hud.show_toast("DIVER FOUND! BUDDY-AIR REFILLED  •  ESCORT TO SURFACE", Color(0.28, 1.0, 0.68), 6.0)
+
+
+func _on_mission_complete(elapsed_sec: float, max_depth: float) -> void:
+	var mins := int(floor(elapsed_sec / 60.0))
+	var secs := int(floor(fmod(elapsed_sec, 60.0)))
+	_hud.show_toast("RESCUE COMPLETE!  TIME %02d:%02d  •  MAX DEPTH -%.1fm" % [mins, secs, max_depth], Color(0.35, 1.0, 0.76), 10.0)
