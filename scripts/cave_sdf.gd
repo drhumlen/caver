@@ -147,7 +147,7 @@ func _add_chain_w(points: Array, radii: Array, smooth_k: float = 2.2, jitter_int
 		var r: float = float(radii[i])
 		if i > 0 and i < radii.size() - 1:
 			r *= _layout_rng.randf_range(0.90, 1.14)
-		wrads.append(maxf(r, 1.65))
+		wrads.append(maxf(r, 2.35))
 	_add_chain(wpts, wrads, smooth_k)
 
 
@@ -237,7 +237,7 @@ func _build_layout() -> void:
 	# Tight, claustrophobic, steepish spiraling slope — direction & tightness vary per seed!
 	var s := spiral_sign
 	var sw := _layout_rng.randf_range(0.88, 1.16)
-	var sr := _layout_rng.randf_range(0.92, 1.12)
+	var sr := _layout_rng.randf_range(0.98, 1.14)
 	_add_chain(
 		[
 			Vector3(0.0, 12.6, 23.0),
@@ -249,8 +249,8 @@ func _build_layout() -> void:
 			Vector3(6.8 * s * sw, 4.7, 10.6),
 			Vector3(3.6 * s * sw, 3.8, 10.4),
 		],
-		[2.55 * sr, 2.25 * sr, 2.15 * sr, 2.15 * sr, 2.15 * sr, 2.20 * sr, 2.30 * sr, 2.45 * sr],
-		1.35
+		[2.70 * sr, 2.45 * sr, 2.38 * sr, 2.35 * sr, 2.38 * sr, 2.42 * sr, 2.50 * sr, 2.65 * sr],
+		1.45
 	)
 	entrance_mouth = Vector3(0.0, 13.0, 22.8)
 	entrance_mid = Vector3(9.8 * s * sw, 7.2, 16.0)
@@ -299,8 +299,8 @@ func _build_layout() -> void:
 			to_world(Vector3(-5.4, 1.6, -15.6)),
 			to_world(Vector3(-7.4, 1.7, -18.0)),
 		],
-		[2.7, 1.82, 1.76, 2.5],
-		1.45
+		[2.8, 2.35, 2.32, 2.65],
+		1.6
 	)
 
 	# === 4. WEST SIPHON ("The Halocline Tunnel") ===
@@ -340,8 +340,8 @@ func _build_layout() -> void:
 				Vector3(5.8, -8.2, -1.2),
 				Vector3(14.0, -7.5, -4.2),
 			],
-			[2.3, 1.78, 1.72, 1.85, 2.3],
-			1.45,
+			[2.5, 2.35, 2.35, 2.35, 2.5],
+			1.6,
 			0.9
 		)
 	if _layout_rng.randf() < 0.65:
@@ -351,8 +351,8 @@ func _build_layout() -> void:
 				Vector3(-31.2, -11.2, -21.8),
 				Vector3(-35.8, -9.8, -17.5),
 			],
-			[2.1, 1.76, 2.3],
-			1.45,
+			[2.4, 2.32, 2.5],
+			1.6,
 			0.9
 		)
 	if _layout_rng.randf() < 0.68:
@@ -362,8 +362,8 @@ func _build_layout() -> void:
 				Vector3(-4.5, -5.8, -31.2),
 				Vector3(-1.5, -9.2, -35.8),
 			],
-			[2.1, 1.76, 2.4],
-			1.45,
+			[2.4, 2.32, 2.6],
+			1.6,
 			0.8
 		)
 	if _layout_rng.randf() < 0.62:
@@ -374,8 +374,8 @@ func _build_layout() -> void:
 				Vector3(37.8, -16.8, -26.5),
 				Vector3(38.2, -15.8, -18.2),
 			],
-			[2.4, 1.82, 1.78, 2.4],
-			1.5,
+			[2.6, 2.35, 2.35, 2.6],
+			1.65,
 			0.9
 		)
 	if _layout_rng.randf() < 0.58:
@@ -385,8 +385,8 @@ func _build_layout() -> void:
 				to_world_dry(Vector3(21.2, 5.8, 7.2)),
 				to_world_dry(Vector3(24.8, 6.2, 11.4)),
 			],
-			[2.2, 1.80, 2.6],
-			1.5
+			[2.5, 2.35, 2.7],
+			1.6
 		)
 	if _layout_rng.randf() < 0.66:
 		_add_chain_w(
@@ -396,8 +396,8 @@ func _build_layout() -> void:
 				Vector3(24.2, -9.8, -27.5),
 				Vector3(29.8, -7.2, -25.2),
 			],
-			[2.3, 1.76, 1.74, 2.3],
-			1.45,
+			[2.5, 2.35, 2.35, 2.35, 2.5],
+			1.6,
 			0.85
 		)
 
@@ -421,7 +421,7 @@ func _build_layout() -> void:
 		step2.y = clampf(step2.y, -53.0, -3.5)
 		step1.y = clampf(step1.y, -53.0, -3.0)
 		var end_rad := _layout_rng.randf_range(2.8, 4.6)
-		_add_chain_w([start_local, step1, step2], [2.4, _layout_rng.randf_range(1.75, 2.3), end_rad], 1.6, 0.6)
+		_add_chain_w([start_local, step1, step2], [2.6, _layout_rng.randf_range(2.35, 2.75), end_rad], 1.7, 0.6)
 		if _layout_rng.randf() < 0.65:
 			_add_chamber_w(step2, Vector3(end_rad + 1.2, _layout_rng.randf_range(2.6, 4.4), end_rad + 1.0), 2.1)
 
@@ -433,7 +433,7 @@ func _build_layout() -> void:
 			Vector3(-23.0, -51.2, -58.5),
 			pocket_end,
 		],
-		[2.3, 1.86, 3.2],
+		[2.5, 2.35, 3.2],
 		1.5,
 		0.5
 	)
@@ -505,7 +505,7 @@ func _build_layout() -> void:
 			Vector3(4.5, -9.4, -38.0),
 			Vector3(14.2, -6.8, -33.6),
 		],
-		[3.1, 2.1, 1.88, 2.15, 3.2],
+		[3.1, 2.35, 2.35, 2.45, 3.2],
 		1.7,
 		0.85
 	)
@@ -566,7 +566,7 @@ func _build_layout() -> void:
 			Vector3(-39.5, -17.5, -34.6),
 			Vector3(-42.0, -23.5, -34.2),
 		],
-		[2.8, 2.1, 3.8],
+		[2.8, 2.4, 3.8],
 		1.8,
 		0.5
 	)
@@ -600,7 +600,7 @@ func _build_layout() -> void:
 			Vector3(11.5, -49.2, -53.2),
 			Vector3(17.2, -49.6, -55.0),
 		],
-		[3.2, 2.25, 4.2],
+		[3.2, 2.5, 4.2],
 		1.9,
 		0.5
 	)
