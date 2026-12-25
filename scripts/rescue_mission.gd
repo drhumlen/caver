@@ -16,8 +16,7 @@ var elapsed_time: float = 0.0
 
 var _survivor_root: Node3D
 var _survivor_model: DiverModel
-var _survivor_strobe: OmniLight3D
-var _survivor_strobe_mat: StandardMaterial3D
+var _survivor_tag_mat: StandardMaterial3D
 var _tether_mesh: MeshInstance3D
 var _flares: Array[Dictionary] = []
 var _time: float = 0.0
@@ -133,34 +132,35 @@ func _build_stranded_diver(sdf: CaveSDF) -> void:
 	_survivor_model = DiverModel.new()
 	_survivor_model.name = "SurvivorModel"
 	_survivor_root.add_child(_survivor_model)
-	# Switch off survivor's headlamp (battery died!) so only the pulsing distress beacon glints
+	# Strip ALL lights & emissive glow from the missing diver (no blinding strobe!)
 	_survivor_model.set_beam_mode(0, true)
+	_survivor_model.headlamp.visible = false
+	_survivor_model.headlamp.light_energy = 0.0
+	_survivor_model.beam_cone.visible = false
+	_survivor_model.fill_light.visible = false
 	_survivor_model.fill_light.light_energy = 0.0
-	_survivor_model.update_oxygen_visual(0.08) # Flashing red empty O2 bar on their tank!
+	_survivor_model._lamp_lens_mat.emission_enabled = false
+	_survivor_model._lamp_lens_mat.emission_energy_multiplier = 0.0
+	_survivor_model._o2_bar_mat.emission_enabled = false
+	_survivor_model._o2_bar_mat.emission_energy_multiplier = 0.0
+	_survivor_model._wrist_mat.emission_enabled = false
+	_survivor_model._wrist_mat.emission_energy_multiplier = 0.0
+	_survivor_model.update_oxygen_visual(0.08)
 
-	# Blinking distress beacon hovering at their helmet collar
-	_survivor_strobe_mat = StandardMaterial3D.new()
-	_survivor_strobe_mat.albedo_color = Color(1.0, 0.18, 0.12)
-	_survivor_strobe_mat.emission_enabled = true
-	_survivor_strobe_mat.emission = Color(1.0, 0.14, 0.08)
-	_survivor_strobe_mat.emission_energy_multiplier = 8.0
+	# Matte non-emitting collar tag (red before rescue, mint once rescued; visible only under light)
+	_survivor_tag_mat = StandardMaterial3D.new()
+	_survivor_tag_mat.albedo_color = Color(0.86, 0.22, 0.16)
+	_survivor_tag_mat.roughness = 0.45
+	_survivor_tag_mat.metallic = 0.2
 
-	var beacon := MeshInstance3D.new()
-	var bm := SphereMesh.new()
-	bm.radius = 0.085
-	bm.height = 0.17
-	beacon.mesh = bm
-	beacon.material_override = _survivor_strobe_mat
-	beacon.position = Vector3(0.0, 0.72, 0.0)
-	_survivor_root.add_child(beacon)
-
-	_survivor_strobe = OmniLight3D.new()
-	_survivor_strobe.light_color = Color(1.0, 0.18, 0.12)
-	_survivor_strobe.light_energy = 3.2
-	_survivor_strobe.omni_range = 12.0
-	_survivor_strobe.position = Vector3(0.0, 0.85, 0.0)
-	_survivor_strobe.shadow_enabled = false
-	_survivor_root.add_child(_survivor_strobe)
+	var tag := MeshInstance3D.new()
+	var tm := SphereMesh.new()
+	tm.radius = 0.075
+	tm.height = 0.15
+	tag.mesh = tm
+	tag.material_override = _survivor_tag_mat
+	tag.position = Vector3(0.0, 0.72, 0.0)
+	_survivor_root.add_child(tag)
 
 
 func _build_rescue_tether() -> void:
@@ -172,10 +172,8 @@ func _build_rescue_tether() -> void:
 	cyl.radial_segments = 6
 	_tether_mesh.mesh = cyl
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.24, 1.0, 0.68)
-	mat.emission_enabled = true
-	mat.emission = Color(0.20, 1.0, 0.62)
-	mat.emission_energy_multiplier = 2.4
+	mat.albedo_color = Color(0.32, 0.88, 0.62)
+	mat.roughness = 0.55
 	_tether_mesh.material_override = mat
 	_tether_mesh.visible = false
 	_tether_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -191,11 +189,7 @@ func try_rescue(player_pos: Vector3) -> bool:
 		return false
 	phase = Phase.ESCORT
 	_tether_mesh.visible = true
-	# Turn distress strobe from urgent crimson to relieved emerald-green!
-	_survivor_strobe.light_color = Color(0.22, 1.0, 0.66)
-	_survivor_strobe_mat.albedo_color = Color(0.22, 1.0, 0.66)
-	_survivor_strobe_mat.emission = Color(0.20, 1.0, 0.60)
-	_survivor_strobe_mat.emission_energy_multiplier = 4.5
+	_survivor_tag_mat.albedo_color = Color(0.28, 0.90, 0.62)
 	_survivor_model.update_oxygen_visual(0.62)
 	survivor_rescued.emit()
 	return true
@@ -213,11 +207,8 @@ func update_mission(delta: float, active: bool, player_pos: Vector3, player_yaw:
 		var f := 0.78 + 0.22 * sin(_time * 8.4 + ph) * cos(_time * 13.7 + ph * 0.6)
 		(fl["light"] as OmniLight3D).light_energy = base * f
 
-	# Animate stranded / escorted survivor
+	# Animate stranded / escorted survivor (zero light emission on the model)
 	if phase == Phase.SEARCH:
-		var pulse := pow(maxf(sin(_time * 2.8), 0.0), 6.0)
-		_survivor_strobe.light_energy = 0.65 + pulse * 3.4
-		_survivor_strobe_mat.emission_energy_multiplier = 1.4 + pulse * 8.0
 		_survivor_model.update_animation(delta, true, 0.15, false, -0.35, false, 0.0)
 	elif phase == Phase.ESCORT:
 		# Smoothly tow & swim the rescued diver behind/beside player!
@@ -227,7 +218,6 @@ func update_mission(delta: float, active: bool, player_pos: Vector3, player_yaw:
 		_survivor_root.global_position = _survivor_root.global_position.lerp(target, clampf(delta * 3.6, 0.0, 1.0))
 		_survivor_root.rotation.y = lerp_angle(_survivor_root.rotation.y, player_yaw, clampf(delta * 5.0, 0.0, 1.0))
 		_survivor_model.update_animation(delta, _survivor_root.global_position.y < CaveSDF.WATER_LEVEL, move_speed, false, 0.0, false, 0.0)
-		_survivor_strobe.light_energy = 1.6
 
 		# Stretch glowing rescue tether rope between diver harnesses
 		var a := player_pos + Vector3(0.0, 0.08, 0.0)
