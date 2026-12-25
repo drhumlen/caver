@@ -40,6 +40,15 @@ var _cur_pitch: float = -0.2
 var _cur_bank: float = 0.0
 var _cur_move: float = 0.0
 var _breath_time: float = 0.0
+var _lamp_base_energy: float = 24.0
+var _lamp_base_cone: float = 0.20
+var _lamp_base_lens: float = 9.0
+var _lamp_mode_cur: int = 1
+var _flicker_t: float = 0.0
+var _flicker_dip: float = 1.0
+var _next_flicker_in: float = 4.5
+var _brownout_left: float = 0.0
+var _lamp_just_cut: bool = false
 
 
 func _ready() -> void:
@@ -375,36 +384,87 @@ func _build_leg(side: float, mat_suit: Material, mat_pad: Material, mat_fin: Mat
 
 
 func set_beam_mode(mode: int, submerged: bool) -> void:
+	_lamp_mode_cur = mode
 	match mode:
 		0: # Off
 			headlamp.visible = false
 			beam_cone.visible = false
 			fill_light.light_energy = 0.22
 			fill_light.omni_range = 2.6
+			_lamp_base_energy = 0.0
+			_lamp_base_lens = 0.2
 			_lamp_lens_mat.emission_energy_multiplier = 0.2
 		1: # High-power focused spot beam
 			headlamp.visible = true
 			headlamp.spot_angle = 34.0
 			headlamp.spot_range = 58.0
-			headlamp.light_energy = 24.0
+			_lamp_base_energy = 24.0
+			headlamp.light_energy = _lamp_base_energy
 			beam_cone.visible = true
 			beam_cone.scale = Vector3(1.0, 1.0, 1.0)
 			fill_light.light_energy = 0.55
 			fill_light.omni_range = 4.6
-			_lamp_lens_mat.emission_energy_multiplier = 9.0
+			_lamp_base_lens = 9.0
+			_lamp_lens_mat.emission_energy_multiplier = _lamp_base_lens
 		2: # High-power wide flood beam
 			headlamp.visible = true
 			headlamp.spot_angle = 58.0
 			headlamp.spot_range = 38.0
-			headlamp.light_energy = 16.0
+			_lamp_base_energy = 16.0
+			headlamp.light_energy = _lamp_base_energy
 			beam_cone.visible = true
 			beam_cone.scale = Vector3(1.62, 0.78, 1.62)
 			fill_light.light_energy = 0.95
 			fill_light.omni_range = 6.2
-			_lamp_lens_mat.emission_energy_multiplier = 7.0
+			_lamp_base_lens = 7.0
+			_lamp_lens_mat.emission_energy_multiplier = _lamp_base_lens
+	_lamp_base_cone = 0.20 if submerged else 0.095
 	if beam_cone.visible:
 		var cm := beam_cone.material_override as ShaderMaterial
-		cm.set_shader_parameter("intensity", 0.20 if submerged else 0.095)
+		cm.set_shader_parameter("intensity", _lamp_base_cone)
+
+
+func update_headlamp_stress(delta: float, depth_m: float, submerged: bool) -> bool:
+	"""Simulate pressure/battery stress: headlamp flickers and briefly browns out deeper down.
+	Returns true on the exact frame a sharp flicker cutout triggers (for faint audio click)."""
+	_lamp_just_cut = false
+	if _lamp_mode_cur == 0 or not headlamp.visible:
+		return false
+
+	_flicker_t += delta
+	# Steady above -14m; ramps smoothly up to dramatic failing flickers at -32m+
+	var stress := clampf((depth_m - 14.0) / 18.0, 0.0, 1.0) if submerged else 0.0
+	var base_cone := 0.20 if submerged else 0.095
+
+	if stress <= 0.01:
+		_flicker_dip = lerpf(_flicker_dip, 1.0, clampf(delta * 10.0, 0.0, 1.0))
+		_brownout_left = 0.0
+	else:
+		# Gradual gentle dimming under deep pressure
+		var max_steady := lerpf(1.0, 0.76, stress)
+		var hum := 1.0 - stress * 0.08 * (0.5 + 0.5 * sin(_flicker_t * 23.0) * sin(_flicker_t * 11.7))
+
+		if _brownout_left > 0.0:
+			_brownout_left -= delta
+			# Rapid dirty stutter between faint amber glow and near-black
+			_flicker_dip = 0.06 if sin(_flicker_t * 68.0) > -0.15 else 0.28
+		else:
+			_flicker_dip = lerpf(_flicker_dip, max_steady * hum, clampf(delta * 12.0, 0.0, 1.0))
+			_next_flicker_in -= delta
+			if _next_flicker_in <= 0.0:
+				_brownout_left = randf_range(0.10, lerpf(0.20, 0.52, stress))
+				_next_flicker_in = randf_range(lerpf(4.5, 1.8, stress), lerpf(9.5, 4.4, stress))
+				_lamp_just_cut = true
+
+	headlamp.light_energy = _lamp_base_energy * _flicker_dip
+	# Slight warm shift during voltage dips (like a dying halogen/LED driver)
+	var dip_amt := clampf(1.0 - _flicker_dip, 0.0, 1.0)
+	headlamp.light_color = Color(0.96, 0.99, 1.0).lerp(Color(1.0, 0.80, 0.58), dip_amt * 0.55)
+	_lamp_lens_mat.emission_energy_multiplier = maxf(_lamp_base_lens * _flicker_dip, 0.2)
+	if beam_cone.visible:
+		var cm := beam_cone.material_override as ShaderMaterial
+		cm.set_shader_parameter("intensity", base_cone * _flicker_dip)
+	return _lamp_just_cut
 
 
 static func oxygen_color(pct: float) -> Color:

@@ -22,6 +22,16 @@ var _smooth_sub: float = 0.0
 var _drone_phase: float = 0.0
 var _sub_phase: float = 0.0
 var _fifth_phase: float = 0.0
+var _choir_phase_a: float = 0.0
+var _choir_phase_b: float = 0.0
+var _note_timer: float = 4.5
+var _cur_note_ratio: float = 1.0
+var _target_note_ratio: float = 1.0
+var _smooth_note_ratio: float = 1.0
+var _hum_lp: float = 0.0
+# Haunting minor Dorian humming motif ratios relative to depth-shifted root
+const HUM_NOTES := [1.0, 1.1892, 1.3348, 1.4983, 1.7818, 1.4983, 1.1892, 0.8909]
+var _note_idx: int = 0
 
 # Low-pass filter state for ambient bed
 var _lp_state: float = 0.0
@@ -61,6 +71,8 @@ func play_tool(kind: String) -> void:
 	match kind:
 		"light":
 			_voices.append({"type": "click", "t": 0.0, "dur": 0.06, "gain": 0.25, "freq": 1400.0})
+		"flicker":
+			_voices.append({"type": "click", "t": 0.0, "dur": 0.09, "gain": 0.14, "freq": 640.0})
 		"glowstick":
 			_voices.append({"type": "pop", "t": 0.0, "dur": 0.14, "gain": 0.24, "freq": 420.0})
 		"piton":
@@ -142,6 +154,13 @@ func _process(delta: float) -> void:
 				"freq": _rng.randf_range(860.0, 1650.0),
 			})
 
+	# Advance slow hypnotic humming music phrase (slides smoothly every 4-7s)
+	_note_timer -= delta
+	if _note_timer <= 0.0:
+		_note_timer = _rng.randf_range(4.8, 7.6)
+		_note_idx = (_note_idx + (1 if _rng.randf() < 0.72 else 2)) % HUM_NOTES.size()
+		_target_note_ratio = HUM_NOTES[_note_idx]
+
 	var frames := _playback.get_frames_available()
 	if frames <= 0:
 		return
@@ -154,37 +173,53 @@ func _process(delta: float) -> void:
 		_phase += dt
 		_smooth_depth += (depth_norm - _smooth_depth) * 0.00025
 		_smooth_sub += (target_sub - _smooth_sub) * 0.0006
+		_smooth_note_ratio += (_target_note_ratio - _smooth_note_ratio) * 0.00018
 
 		var white := _rng.randf_range(-1.0, 1.0)
 		_lp_state += (white - _lp_state) * cutoff
 
-		# Evolving deep pressure drone / harmonic hum that drops smoothly lower with depth!
-		# Dry air: quiet airy 92 Hz cavern breeze -> Shallow: 66 Hz -> Abyss (-34m): heavy 34 Hz!
-		var base_freq := lerpf(66.0, 34.0, _smooth_depth)
-		var dry_freq := 88.0
-		var drone_f := lerpf(dry_freq, base_freq, _smooth_sub)
-		var breathe := 0.72 + 0.28 * sin(_phase * lerpf(0.28, 0.52, _smooth_depth))
+		# Mysterious deep humming music that transposes steadily LOWER as you descend!
+		# Surface: airy 110 Hz (A2) -> Shallow: 82 Hz (E2) -> Deep abyss: heavy 49 Hz (G1) + 24.5 Hz sub!
+		var water_root := lerpf(82.4, 48.9, _smooth_depth)
+		var root_f := lerpf(110.0, water_root, _smooth_sub)
+		var vib := 1.0 + 0.006 * sin(_phase * TAU * 4.2) * (0.4 + 0.6 * sin(_phase * 0.35))
+		var breathe := 0.68 + 0.32 * sin(_phase * lerpf(0.24, 0.44, _smooth_depth))
 
-		_drone_phase = fmod(_drone_phase + drone_f * dt, 1.0)
-		_sub_phase = fmod(_sub_phase + (drone_f * 0.5) * dt, 1.0)
-		_fifth_phase = fmod(_fifth_phase + (drone_f * 1.498) * dt, 1.0)
+		_drone_phase = fmod(_drone_phase + root_f * dt, 1.0)
+		_sub_phase = fmod(_sub_phase + (root_f * 0.5) * dt, 1.0)
+		_fifth_phase = fmod(_fifth_phase + (root_f * 1.498) * dt, 1.0)
+		var hum_f := root_f * _smooth_note_ratio * 2.0 * vib
+		_choir_phase_a = fmod(_choir_phase_a + hum_f * dt, 1.0)
+		_choir_phase_b = fmod(_choir_phase_b + (hum_f * 1.007) * dt, 1.0)
 
 		var d_main := sin(_drone_phase * TAU)
 		var d_sub := sin(_sub_phase * TAU)
 		var d_fifth := sin(_fifth_phase * TAU)
-		var d_det := sin((_drone_phase * 1.014) * TAU)
+
+		# Warm vocal/bowed humming timbre: soft fundamental + gentle 2nd/3rd harmonics filtered warm
+		var h_raw := (
+			sin(_choir_phase_a * TAU) * 0.52
+			+ sin(_choir_phase_b * TAU) * 0.36
+			+ sin(_choir_phase_a * TAU * 2.0) * 0.18
+			+ sin(_choir_phase_a * TAU * 3.0) * 0.07
+		)
+		var hum_cut := lerpf(0.095, 0.042, _smooth_depth)
+		_hum_lp += (h_raw - _hum_lp) * hum_cut
+		var hum_swell := 0.55 + 0.45 * sin(_phase * 0.19)
+		var hum_gain := lerpf(0.065, 0.155, _smooth_sub) * (0.85 + 0.35 * _smooth_depth) * hum_swell
 
 		# Pressure weight swells dramatically deeper down
-		var sub_gain := lerpf(0.025, 0.16, _smooth_depth) * _smooth_sub
-		var main_gain := lerpf(0.022, 0.11, _smooth_sub) * (0.75 + 0.45 * _smooth_depth)
-		var fifth_gain := lerpf(0.012, 0.045, _smooth_sub) * (1.0 - 0.35 * _smooth_depth)
+		var sub_gain := lerpf(0.035, 0.17, _smooth_depth) * _smooth_sub
+		var main_gain := lerpf(0.025, 0.105, _smooth_sub) * (0.75 + 0.45 * _smooth_depth)
+		var fifth_gain := lerpf(0.015, 0.045, _smooth_sub) * (1.0 - 0.3 * _smooth_depth)
 
-		var drone := (d_main * 0.72 + d_det * 0.28) * main_gain * breathe
+		var drone := d_main * main_gain * breathe
 		drone += d_sub * sub_gain * (0.8 + 0.2 * sin(_phase * 0.21))
 		drone += d_fifth * fifth_gain * (0.6 + 0.4 * cos(_phase * 0.17))
+		drone += _hum_lp * hum_gain
 
-		# Ambient bed: filtered water/air rush + deep pressure hum
-		var rush := _lp_state * lerpf(0.08, 0.22 + 0.12 * _smooth_depth, _smooth_sub)
+		# Ambient bed: filtered water/air rush + deep mysterious humming music
+		var rush := _lp_state * lerpf(0.07, 0.20 + 0.12 * _smooth_depth, _smooth_sub)
 		var sample := rush + drone
 
 		# Mix active voices

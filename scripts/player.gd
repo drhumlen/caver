@@ -608,9 +608,12 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
-	# Animate articulated diver character + diegetic O2 tank bar!
+	# Animate articulated diver character + diegetic O2 tank bar + deep headlamp flicker!
 	var o2_pct := oxygen / MAX_OXYGEN
+	var cur_depth := maxf(CaveSDF.WATER_LEVEL - global_position.y, 0.0)
 	diver.update_oxygen_visual(o2_pct)
+	if diver.update_headlamp_stress(delta, cur_depth, is_submerged):
+		tool_event.emit("flicker")
 	diver.update_animation(delta, is_submerged, velocity.length(), sprinting, _smooth_pitch, is_on_floor(), in_vec.x)
 
 	# Subtle rare marine snow underwater & very faint fine cave dust in dry air
