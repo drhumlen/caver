@@ -88,16 +88,6 @@ throw_glowstick={
 "events": [Object(InputEventKey,"resource_load_path":"","resource_type":"InputEventKey","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":71,"key_label":0,"unicode":103,"location":0,"echo":false,"script":null)
 ]
 }
-place_line={
-"deadzone": 0.5,
-"events": [Object(InputEventKey,"resource_load_path":"","resource_type":"InputEventKey","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":81,"key_label":0,"unicode":113,"location":0,"echo":false,"script":null)
-]
-}
-remove_line={
-"deadzone": 0.5,
-"events": [Object(InputEventKey,"resource_load_path":"","resource_type":"InputEventKey","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":88,"key_label":0,"unicode":120,"location":0,"echo":false,"script":null)
-]
-}
 interact={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"resource_load_path":"","resource_type":"InputEventKey","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":69,"key_label":0,"unicode":101,"location":0,"echo":false,"script":null)

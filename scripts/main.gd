@@ -9,7 +9,6 @@ var _world_env: WorldEnvironment
 var _env: Environment
 var _sun: DirectionalLight3D
 var _cave: CaveGenerator
-var _guideline: GuidelineSystem
 var _rescue: RescueMission
 var _player: DiverPlayer
 var _audio: DiveAudio
@@ -64,11 +63,6 @@ func _ready() -> void:
 	_cave.build_world(cave_seed)
 	_cave.beacon_activated.connect(_on_beacon_activated)
 
-	# Safety guideline reel
-	_guideline = GuidelineSystem.new()
-	_guideline.name = "GuidelineSystem"
-	add_child(_guideline)
-
 	# Post-FX fullscreen underwater tint / optical distortion / O2 vignette
 	var fx_layer := CanvasLayer.new()
 	fx_layer.layer = 1
@@ -93,15 +87,14 @@ func _ready() -> void:
 	_player = DiverPlayer.new()
 	_player.name = "DiverPlayer"
 	add_child(_player)
-	_player.setup(_cave, _guideline, _fx_mat, _rescue)
+	_player.setup(_cave, _fx_mat, _rescue)
 	_player.state_changed.connect(_on_player_state)
 	_player.splash_occurred.connect(_on_splash)
 	_player.sonar_triggered.connect(_on_sonar)
 	_player.tool_event.connect(_on_tool_event)
 	_player.respawned.connect(_on_respawned)
 
-	# Drop starting anchor piton & starter glowing stick right beside the cenote ledge
-	_guideline.place_piton(Vector3(-1.4, 1.35, 7.6))
+	# Drop a starter cyan glowstick right beside the cenote ledge
 	var starter_gs := Glowstick.create(Vector3(0.9, 1.75, 7.8), Vector3(0.0, 0.0, 0.0), Color(0.14, 1.0, 0.80))
 	add_child(starter_gs)
 

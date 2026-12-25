@@ -45,7 +45,6 @@ var spring_arm: SpringArm3D
 var camera: Camera3D
 
 var _cave: CaveGenerator
-var _guideline: GuidelineSystem
 var _rescue: RescueMission
 var _bubbles: GPUParticles3D
 var _silt: GPUParticles3D
@@ -58,6 +57,9 @@ var _pitch: float = -0.24
 var _yaw: float = 0.0
 var _smooth_pitch: float = -0.24
 var _smooth_yaw: float = 0.0
+var _cam_dist: float = 3.85
+const CAM_DIST_MIN: float = 1.65
+const CAM_DIST_MAX: float = 6.20
 var _spawn_pos: Vector3 = CaveSDF.SPAWN_POS
 var _glow_cooldown: float = 0.0
 var _glow_regen_timer: float = 0.0
@@ -86,9 +88,8 @@ const MURK_ZONES := [
 ]
 
 
-func setup(cave: CaveGenerator, guideline: GuidelineSystem, fx_material: ShaderMaterial, rescue: RescueMission = null) -> void:
+func setup(cave: CaveGenerator, fx_material: ShaderMaterial, rescue: RescueMission = null) -> void:
 	_cave = cave
-	_guideline = guideline
 	_fx_mat = fx_material
 	_rescue = rescue
 
@@ -123,7 +124,7 @@ func setup(cave: CaveGenerator, guideline: GuidelineSystem, fx_material: ShaderM
 	add_child(camera_rig)
 
 	spring_arm = SpringArm3D.new()
-	spring_arm.spring_length = 3.85
+	spring_arm.spring_length = _cam_dist
 	spring_arm.margin = 0.22
 	var sp := SphereShape3D.new()
 	sp.radius = 0.22
@@ -152,7 +153,7 @@ func reset_camera_for_play() -> void:
 	_smooth_yaw = 0.0
 	_smooth_pitch = -0.22
 	camera_rig.position = Vector3(0.0, 0.60, 0.0)
-	spring_arm.spring_length = 3.55
+	spring_arm.spring_length = _cam_dist
 	_apply_rig_rotation()
 
 
@@ -293,6 +294,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode == KEY_I:
 			invert_controller_y = not invert_controller_y
 			tool_event.emit("light")
+		elif event.keycode == KEY_EQUAL or event.keycode == KEY_KP_ADD:
+			_cam_dist = clampf(_cam_dist - 0.5, CAM_DIST_MIN, CAM_DIST_MAX)
+		elif event.keycode == KEY_MINUS or event.keycode == KEY_KP_SUBTRACT:
+			_cam_dist = clampf(_cam_dist + 0.5, CAM_DIST_MIN, CAM_DIST_MAX)
 
 	if event.is_action_pressed("toggle_light"):
 		_toggle_light()
@@ -300,10 +305,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		_cycle_beam()
 	elif event.is_action_pressed("throw_glowstick"):
 		_throw_glowstick()
-	elif event.is_action_pressed("place_line"):
-		_place_piton()
-	elif event.is_action_pressed("remove_line"):
-		_undo_piton()
 	elif event.is_action_pressed("sonar_ping"):
 		_trigger_sonar()
 	elif event.is_action_pressed("interact"):
@@ -323,15 +324,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				_toggle_light()
 			JOY_BUTTON_DPAD_RIGHT: # Cycle Spot / Flood / Off
 				_cycle_beam()
-			JOY_BUTTON_X: # Square: drop/throw glowstick or torch!
+			JOY_BUTTON_X: # Square: drop/throw glowstick
 				_throw_glowstick()
 			JOY_BUTTON_DPAD_LEFT: # Cycle glowstick color
 				_cycle_glow_color(1)
-			JOY_BUTTON_DPAD_DOWN: # Place safety piton
-				_place_piton()
 			JOY_BUTTON_RIGHT_STICK: # R3: Sonar Ping
 				_trigger_sonar()
-			JOY_BUTTON_DPAD_UP: # D-Pad Up: Activate Beacon
+			JOY_BUTTON_BACK: # Share/Select: Rescue / Interact
 				_try_interact()
 
 
@@ -349,22 +348,6 @@ func _cycle_beam() -> void:
 
 func _cycle_glow_color(dir: int) -> void:
 	active_glow_color_idx = (active_glow_color_idx + dir + glow_colors.size()) % glow_colors.size()
-
-
-func _place_piton() -> void:
-	if not _guideline:
-		return
-	var forward := -camera.global_transform.basis.z
-	var hit := _cave.sdf.ray_to_surface(diver.global_position, forward, 3.8, 0.2)
-	var piton_pos: Vector3 = hit["pos"] + hit["normal"] * 0.14 if hit["hit"] else (global_position - Vector3(0.0, 0.45, 0.0))
-	_guideline.place_piton(piton_pos)
-	tool_event.emit("piton")
-
-
-func _undo_piton() -> void:
-	if _guideline:
-		_guideline.remove_last()
-		tool_event.emit("piton")
 
 
 func _try_interact() -> void:
@@ -450,6 +433,12 @@ func _physics_process(delta: float) -> void:
 		var y_sign := 1.0 if invert_controller_y else -1.0
 		_pitch = clampf(_pitch + r_stick.y * y_sign * PAD_LOOK_SENS * 0.9 * delta, -1.42, 1.35)
 
+	# D-Pad Up / Down smoothly adjust camera distance (nearness to diver)
+	if Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_UP):
+		_cam_dist = clampf(_cam_dist - 3.0 * delta, CAM_DIST_MIN, CAM_DIST_MAX)
+	elif Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_DOWN):
+		_cam_dist = clampf(_cam_dist + 3.0 * delta, CAM_DIST_MIN, CAM_DIST_MAX)
+
 	# Silky camera rig damping for smooth orbiting
 	_smooth_yaw = lerp_angle(_smooth_yaw, _yaw, clampf(delta * 18.0, 0.0, 1.0))
 	_smooth_pitch = lerpf(_smooth_pitch, _pitch, clampf(delta * 18.0, 0.0, 1.0))
@@ -509,7 +498,7 @@ func _physics_process(delta: float) -> void:
 			diver.rotation.y = lerp_angle(diver.rotation.y, _smooth_yaw, clampf(delta * 7.2, 0.0, 1.0))
 
 		camera.fov = lerpf(camera.fov, 76.0 if sprinting else 70.0, delta * 4.0)
-		spring_arm.spring_length = lerpf(spring_arm.spring_length, 4.15 if sprinting else 3.80, delta * 3.0)
+		spring_arm.spring_length = lerpf(spring_arm.spring_length, _cam_dist + (0.35 if sprinting else 0.0), delta * 6.0)
 
 		# Drain oxygen — hydrostatic pressure compresses gas so deeper dives consume O2 faster!
 		var depth_now := maxf(CaveSDF.WATER_LEVEL - global_position.y, 0.0)
@@ -594,7 +583,7 @@ func _physics_process(delta: float) -> void:
 			diver.rotation.y = lerp_angle(diver.rotation.y, move_yaw, clampf(delta * 9.0, 0.0, 1.0))
 
 		camera.fov = lerpf(camera.fov, 76.0 if sprinting and move_dir.length() > 0.2 else 72.0, delta * 5.0)
-		spring_arm.spring_length = lerpf(spring_arm.spring_length, 3.85, delta * 3.0)
+		spring_arm.spring_length = lerpf(spring_arm.spring_length, _cam_dist, delta * 6.0)
 		_bubbles.emitting = false
 		_silt.emitting = false
 		ambient_murk = lerpf(ambient_murk, 0.0, clampf(delta * 3.0, 0.0, 1.0))
@@ -680,11 +669,15 @@ func _physics_process(delta: float) -> void:
 	var can_interact := false
 	var interact_label := ""
 	if _rescue and _rescue.is_player_near_survivor(global_position):
-		can_interact = true
-		interact_label = "RESCUE MISSING DIVER [E / ↑]"
+		# Auto-rescue seamlessly if diver swims right up close (< 2.8m), or prompt from 4.2m!
+		if global_position.distance_to(_rescue.survivor_pos) < 2.8:
+			_try_interact()
+		else:
+			can_interact = true
+			interact_label = "RESCUE MISSING DIVER [E]"
 	elif not nearest.is_empty() and nearest["dist"] < 3.8:
 		can_interact = true
-		interact_label = "ACTIVATE %s [E / ↑]" % nearest["name"].to_upper()
+		interact_label = "ACTIVATE %s [E]" % nearest["name"].to_upper()
 
 	# Detect claustrophobic tight squeeze corridors via SDF clearance
 	var clearance := -_cave.sdf.evaluate(global_position)
@@ -712,7 +705,7 @@ func _physics_process(delta: float) -> void:
 		"glow_color_name": glow_color_names[active_glow_color_idx],
 		"glow_color": glow_colors[active_glow_color_idx],
 		"beam_mode": beam_mode,
-		"pitons": _guideline.get_count() if _guideline else 0,
+		"cam_dist": _cam_dist,
 		"sonar_ready": _sonar_cooldown <= 0.0,
 		"sonar_hint": _sonar_hint_timer > 0.0,
 		"nearest_beacon": nearest,

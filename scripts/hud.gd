@@ -36,7 +36,7 @@ var _state: Dictionary = {
 	"glow_color_name": "CYAN",
 	"glow_color": Color(0.14, 1.0, 0.80),
 	"beam_mode": 1,
-	"pitons": 0,
+	"cam_dist": 3.85,
 	"sonar_ready": true,
 	"sonar_hint": false,
 	"nearest_beacon": {},
@@ -259,7 +259,7 @@ func _build_title_overlay() -> void:
 	outer.add_child(footer)
 
 	var hint := Label.new()
-	hint.text = "WASD / L-Stick  Move    ·    Mouse / R-Stick  Look    ·    G / □  Glowstick    ·    F / △  Lamp    ·    V / R3  Sonar    ·    E / ↑  Rescue"
+	hint.text = "WASD / L-Stick  Move    ·    Mouse / R-Stick  Look    ·    G / □  Glowstick    ·    F / △  Lamp    ·    ↑↓ / +-  Camera    ·    V / R3  Sonar"
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint.add_theme_font_size_override("font_size", 11)
 	hint.add_theme_color_override("font_color", Color(0.76, 0.86, 0.90, 0.68))
@@ -328,9 +328,9 @@ func _build_pause_overlay() -> void:
 		["Boost Swim", "Shift", "L3"],
 		["Headlamp", "F / R", "△ / →"],
 		["Glowstick", "G / Wheel", "□ / ←"],
-		["Safety Line", "Q / X", "↓"],
+		["Camera Dist.", "- / +", "↑ / ↓"],
 		["Sonar Ping", "V / Tab", "R3"],
-		["Rescue / Interact", "E", "↑"],
+		["Rescue / Interact", "E (or swim close)", "Swim close / Share"],
 	]
 	for ri in range(rows.size()):
 		var row: Array = rows[ri]
@@ -419,9 +419,9 @@ func _draw_dive_hud() -> void:
 			"L1,R2,✕ / R1,L2,○ Ascend / Dive (Pad)",
 			"F / R · △ / →     Headlamp / Mode",
 			"G / □ · Wheel / ← Glowstick / Color",
-			"Q / X · ↓         Safety line",
+			"+ / - · ↑ / ↓     Camera distance",
 			"V / R3            Sonar ping",
-			"E / ↑             Rescue / Interact",
+			"E / Swim close    Rescue / Interact",
 		]
 		_hud_layer.draw_rect(Rect2(pad - 10.0, pad - 6.0, 290.0, lines.size() * 17.0 + 18.0), Color(0.01, 0.025, 0.04, 0.72))
 		_hud_layer.draw_line(Vector2(pad - 10.0, pad - 6.0), Vector2(pad - 10.0, pad + lines.size() * 17.0 + 12.0), C_FAINT, 1.0)
@@ -480,7 +480,7 @@ func _draw_dive_hud() -> void:
 	var items := [
 		{"txt": "G/□ %d %s" % [_state["glowsticks"], _state["glow_color_name"]], "col": _state["glow_color"]},
 		{"txt": "F/R %s" % beam_names[_state["beam_mode"]], "col": C_CYAN if _state["beam_mode"] > 0 else C_MUTED},
-		{"txt": "Q %d LINE" % _state["pitons"], "col": C_GOLD},
+		{"txt": "↑↓ %.1fM" % _state.get("cam_dist", 3.85), "col": C_MUTED},
 		{"txt": "V %s" % ("SONAR" if _state["sonar_ready"] else "···"), "col": C_MINT if _state["sonar_ready"] else C_MUTED},
 	]
 	var cur_x := s.x - pad - 56.0
