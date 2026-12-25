@@ -260,6 +260,8 @@ func _process(delta: float) -> void:
 	_audio.pressure_bar = 1.0 + maxf(CaveSDF.WATER_LEVEL - cam_y, 0.0) * 0.1
 	_audio.oxygen_pct = _player.oxygen / DiverPlayer.MAX_OXYGEN
 	_audio.in_squeeze = (-_cave.sdf.evaluate(_player.global_position)) < 1.55
+	if _cave.fish:
+		_cave.fish.player_pos = _player.global_position
 
 	var target_fog_col: Color
 	var target_fog_dens: float

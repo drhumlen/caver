@@ -281,6 +281,84 @@ static func make_fan_coral(seed_val: int = 31) -> ArrayMesh:
 	return st.commit()
 
 
+static func make_fish_mesh(length: float = 0.28, height: float = 0.085, width: float = 0.036, tail_len: float = 0.085, dorsal_h: float = 0.055) -> ArrayMesh:
+	"""Sculpted streamlined cave-fish mesh facing -Z with swept forked tail, dorsal, and pectoral fins."""
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	# 7 cross-section rings from nose (-Z) to tail peduncle (+Z)
+	var rings_z := [-0.50, -0.34, -0.14, 0.06, 0.24, 0.40, 0.50]
+	var rings_rx := [0.06, 0.48, 0.88, 1.00, 0.72, 0.34, 0.14]
+	var rings_ry := [0.08, 0.56, 0.96, 1.00, 0.76, 0.36, 0.18]
+	var segs := 8
+
+	var ring_pts: Array = []
+	for ri in range(rings_z.size()):
+		var pts: Array[Vector3] = []
+		var z: float = rings_z[ri] * length
+		var rx: float = rings_rx[ri] * width
+		var ry: float = rings_ry[ri] * height
+		for si in range(segs):
+			var a := (float(si) / float(segs)) * TAU
+			pts.append(Vector3(cos(a) * rx, sin(a) * ry, z))
+		ring_pts.append(pts)
+
+	var nose := Vector3(0.0, 0.0, -0.54 * length)
+	var tail_root := Vector3(0.0, 0.0, 0.52 * length)
+	for si in range(segs):
+		var ns := (si + 1) % segs
+		# Nose cap
+		st.add_vertex(nose)
+		st.add_vertex(ring_pts[0][ns])
+		st.add_vertex(ring_pts[0][si])
+		# Body loft
+		for ri in range(rings_z.size() - 1):
+			var p00: Vector3 = ring_pts[ri][si]
+			var p01: Vector3 = ring_pts[ri][ns]
+			var p10: Vector3 = ring_pts[ri + 1][si]
+			var p11: Vector3 = ring_pts[ri + 1][ns]
+			st.add_vertex(p00)
+			st.add_vertex(p01)
+			st.add_vertex(p11)
+			st.add_vertex(p00)
+			st.add_vertex(p11)
+			st.add_vertex(p10)
+		# Tail cap
+		var last := rings_z.size() - 1
+		st.add_vertex(tail_root)
+		st.add_vertex(ring_pts[last][si])
+		st.add_vertex(ring_pts[last][ns])
+
+	# Swept forked caudal tail fin
+	var t_base := 0.46 * length
+	var t_mid := t_base + tail_len * 0.52
+	var t_tip := t_base + tail_len
+	var t_h := height * 1.15
+	# Upper lobe
+	st.add_vertex(Vector3(0.0, 0.0, t_base))
+	st.add_vertex(Vector3(0.0, t_h, t_tip))
+	st.add_vertex(Vector3(0.0, 0.0, t_mid))
+	# Lower lobe
+	st.add_vertex(Vector3(0.0, 0.0, t_base))
+	st.add_vertex(Vector3(0.0, 0.0, t_mid))
+	st.add_vertex(Vector3(0.0, -t_h * 0.92, t_tip))
+
+	# Swept dorsal fin
+	st.add_vertex(Vector3(0.0, height * 0.86, -0.10 * length))
+	st.add_vertex(Vector3(0.0, height * 0.95 + dorsal_h, 0.16 * length))
+	st.add_vertex(Vector3(0.0, height * 0.62, 0.24 * length))
+
+	# Tiny side pectoral fins
+	for sx in [-1.0, 1.0]:
+		var px: float = sx * width * 0.86
+		st.add_vertex(Vector3(px, -height * 0.16, -0.14 * length))
+		st.add_vertex(Vector3(px + sx * width * 1.25, -height * 0.34, 0.08 * length))
+		st.add_vertex(Vector3(px, -height * 0.26, 0.06 * length))
+
+	st.generate_normals()
+	return st.commit()
+
+
 static func make_soft_dot_texture(size: int = 64, hardness: float = 0.25) -> GradientTexture2D:
 	"""Smooth circular radial-falloff sprite texture so particles look round & silky, never square."""
 	var grad := Gradient.new()

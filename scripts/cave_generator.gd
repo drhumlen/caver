@@ -7,6 +7,7 @@ signal beacon_activated(count: int, total: int, beacon_name: String)
 
 var sdf: CaveSDF
 var theme: CaveTheme
+var fish: CaveFish
 var cave_material: ShaderMaterial
 var water_material: ShaderMaterial
 var beacon_nodes: Array[Dictionary] = []
@@ -124,6 +125,11 @@ func build_world(seed_value: int = 1337) -> void:
 	landmarks.name = "CaveLandmarks"
 	add_child(landmarks)
 	landmarks.build_all(sdf, seed_value)
+
+	fish = CaveFish.new()
+	fish.name = "CaveFish"
+	add_child(fish)
+	fish.build_all(sdf, seed_value)
 
 	var dt := Time.get_ticks_msec() - t0
 	print("Cenote Obscura cave built in %d ms (%d vertices)" % [dt, cave_mesh.surface_get_array_len(0)])
