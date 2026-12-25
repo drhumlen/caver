@@ -18,7 +18,7 @@ const JUMP_VEL: float = 5.6
 const SWIM_SPEED: float = 5.2
 const SWIM_FAST_SPEED: float = 8.0
 const GRAVITY: float = 13.5
-const MAX_OXYGEN: float = 165.0
+const MAX_OXYGEN: float = 330.0
 const MOUSE_SENS: float = 0.0028
 const PAD_LOOK_SENS: float = 2.85
 const PAD_DEADZONE: float = 0.14
@@ -655,7 +655,7 @@ func _physics_process(delta: float) -> void:
 		silt_level = maxf(0.0, silt_level - 0.28 * delta)
 
 		if oxygen < MAX_OXYGEN:
-			oxygen = minf(MAX_OXYGEN, oxygen + 38.0 * delta)
+			oxygen = minf(MAX_OXYGEN, oxygen + 76.0 * delta)
 			if not _refill_sfx_done:
 				_refill_sfx_done = true
 				tool_event.emit("refill")
