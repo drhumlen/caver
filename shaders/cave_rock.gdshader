@@ -183,13 +183,13 @@ void fragment() {
 		float veins = smoothstep(0.84, 0.98, 1.0 - vein_field);
 		float pulse = 0.7 + 0.3 * sin(TIME * 1.4 + wp.x * 0.35 + wp.z * 0.25);
 		vec3 bio_col = mix(vec3(0.05, 0.95, 0.85), vec3(0.28, 0.45, 1.0), n_macro);
-		emit += bio_col * veins * bio_mask * pulse * 0.75;
+		emit += bio_col * veins * bio_mask * pulse * 0.28;
 	}
 
 	// Subtle quartz sparkle in Crystal Cathedral
 	if (crystal_mask > 0.01) {
 		float spk = pow(noise3(wp * 5.2), 10.0) * crystal_mask;
-		emit += vec3(0.82, 0.55, 1.0) * spk * 1.4;
+		emit += vec3(0.82, 0.55, 1.0) * spk * 0.52;
 	}
 
 	// Global acoustic sonar ping sweep

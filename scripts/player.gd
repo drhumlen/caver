@@ -576,8 +576,14 @@ func _physics_process(delta: float) -> void:
 		can_interact = true
 		interact_label = "ACTIVATE %s [E / ↑]" % nearest["name"].to_upper()
 
+	# Detect claustrophobic tight squeeze corridors via SDF clearance
+	var clearance := -_cave.sdf.evaluate(global_position)
+	var in_squeeze := clearance > 0.0 and clearance < 1.55
+
 	state_changed.emit({
 		"oxygen_pct": o2_pct,
+		"oxygen_sec": oxygen,
+		"in_squeeze": in_squeeze,
 		"depth": depth,
 		"elevation": elevation,
 		"max_depth": max_depth_reached,

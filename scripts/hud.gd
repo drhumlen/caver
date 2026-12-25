@@ -261,19 +261,52 @@ func _draw_dive_hud() -> void:
 		var pcol := Color(0.28, 1.0, 0.80, 0.95) if i < b_done else Color(0.55, 0.72, 0.78, 0.35)
 		_hud_layer.draw_circle(Vector2(px, 62), 4.2, pcol)
 
-	# 3. Bottom-left: Oxygen gauge
+	# 3. Oxygen Meter — dramatic wide center-bottom diving gauge when submerged,
+	#    compact calm surface tank readout when breathing air!
 	var ox_pct: float = _state["oxygen_pct"]
-	var ox_col := Color(0.28, 0.96, 0.86) if ox_pct > 0.35 else (Color(1.0, 0.72, 0.22) if ox_pct > 0.18 else Color(1.0, 0.28, 0.28))
-	var bx := 28.0
-	var by := s.y - 68.0
-	_hud_layer.draw_rect(Rect2(bx, by, 210, 44), Color(0.01, 0.05, 0.08, 0.48))
-	_hud_layer.draw_string(_font, Vector2(bx + 12, by + 18), "O2 TANK", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, dim)
-	var pct_str := "%d%%" % int(round(ox_pct * 100.0))
-	_hud_layer.draw_string(_font, Vector2(bx + 158, by + 18), pct_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ox_col)
-	_hud_layer.draw_rect(Rect2(bx + 12, by + 26, 186, 8), Color(1.0, 1.0, 1.0, 0.12))
-	_hud_layer.draw_rect(Rect2(bx + 12, by + 26, 186 * clampf(ox_pct, 0.0, 1.0), 8), ox_col)
-	if not _state["submerged"] and ox_pct < 0.99:
-		_hud_layer.draw_string(_font, Vector2(bx + 12, by - 8), "BREATHING AIR • REFILLING O2", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.45, 1.0, 0.82, 0.92))
+	var ox_sec: float = _state.get("oxygen_sec", ox_pct * 150.0)
+	var is_sub: bool = _state["submerged"]
+	var ox_col := Color(0.24, 0.96, 0.86) if ox_pct > 0.42 else (Color(1.0, 0.72, 0.18) if ox_pct > 0.22 else Color(1.0, 0.22, 0.24))
+
+	if is_sub:
+		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.011)
+		if ox_pct <= 0.22:
+			ox_col = ox_col.lerp(Color(1.0, 0.55, 0.55), pulse * 0.55)
+		var mw := 340.0
+		var mx := cx - mw * 0.5
+		var my := s.y - 78.0
+		_hud_layer.draw_rect(Rect2(mx, my, mw, 50), Color(0.01, 0.03, 0.05, 0.68))
+		_hud_layer.draw_rect(Rect2(mx, my, mw, 50), Color(ox_col.r, ox_col.g, ox_col.b, 0.35 + (0.45 * pulse if ox_pct <= 0.25 else 0.0)), false, 1.4)
+
+		var mins := int(floor(ox_sec / 60.0))
+		var secs := int(floor(fmod(ox_sec, 60.0)))
+		var time_str := "%02d:%02d" % [mins, secs]
+		var status_str := "CRITICAL — SURFACE NOW" if ox_pct <= 0.18 else ("LOW OXYGEN" if ox_pct <= 0.32 else ("TIGHT SQUEEZE" if _state.get("in_squeeze", false) else "O2 RESERVE"))
+		_hud_layer.draw_string(_font, Vector2(mx + 14, my + 19), status_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, ox_col if (ox_pct <= 0.32 or _state.get("in_squeeze", false)) else dim)
+		var pct_str := "%s  •  %d%%" % [time_str, int(round(ox_pct * 100.0))]
+		var pw := _font.get_string_size(pct_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		_hud_layer.draw_string(_font, Vector2(mx + mw - pw - 14, my + 19), pct_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ox_col)
+
+		# Segmented diving pressure bar (20 crisp ticks)
+		var segs := 20
+		var bar_w := mw - 28.0
+		var seg_gap := 3.0
+		var seg_w := (bar_w - seg_gap * float(segs - 1)) / float(segs)
+		for i in range(segs):
+			var filled := float(i) / float(segs) < ox_pct
+			var sc := ox_col if filled else Color(1.0, 1.0, 1.0, 0.09)
+			_hud_layer.draw_rect(Rect2(mx + 14 + float(i) * (seg_w + seg_gap), my + 29, seg_w, 11), sc)
+	else:
+		var bx := 28.0
+		var by := s.y - 68.0
+		_hud_layer.draw_rect(Rect2(bx, by, 210, 44), Color(0.01, 0.05, 0.08, 0.48))
+		_hud_layer.draw_string(_font, Vector2(bx + 12, by + 18), "O2 TANK", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, dim)
+		var pct_str := "%d%%" % int(round(ox_pct * 100.0))
+		_hud_layer.draw_string(_font, Vector2(bx + 158, by + 18), pct_str, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ox_col)
+		_hud_layer.draw_rect(Rect2(bx + 12, by + 26, 186, 8), Color(1.0, 1.0, 1.0, 0.12))
+		_hud_layer.draw_rect(Rect2(bx + 12, by + 26, 186 * clampf(ox_pct, 0.0, 1.0), 8), ox_col)
+		if ox_pct < 0.99:
+			_hud_layer.draw_string(_font, Vector2(bx + 12, by - 8), "BREATHING AIR • REFILLING O2", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.45, 1.0, 0.82, 0.92))
 
 	# 4. Bottom-right: Equipment telemetry
 	var rx := s.x - 296.0

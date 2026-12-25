@@ -5,8 +5,8 @@ uniform vec3 base_color : source_color = vec3(0.06, 0.16, 0.24);
 uniform vec3 tip_color : source_color = vec3(0.16, 0.96, 0.88);
 uniform float sway_amount = 0.08;
 uniform float sway_speed = 1.1;
-uniform float glow_intensity = 2.2;
-uniform float pulse_speed = 1.3;
+uniform float glow_intensity = 1.05;
+uniform float pulse_speed = 0.95;
 uniform float phase = 0.0;
 
 varying float v_height;

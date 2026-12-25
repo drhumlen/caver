@@ -12,12 +12,16 @@ var _rng := RandomNumberGenerator.new()
 
 var submerged: bool = false
 var depth_norm: float = 0.0
+var oxygen_pct: float = 1.0
+var in_squeeze: bool = false
 
 # Low-pass filter state for ambient bed
 var _lp_state: float = 0.0
 var _drip_timer: float = 2.4
 var _bubble_timer: float = 3.0
 var _moan_timer: float = 8.0
+var _breath_timer: float = 1.4
+var _heartbeat_timer: float = 1.0
 
 # Active one-shot voices: {type, t, dur, freq, gain, extra}
 var _voices: Array[Dictionary] = []
@@ -60,9 +64,10 @@ func play_tool(kind: String) -> void:
 		"step":
 			_voices.append({"type": "step", "t": 0.0, "dur": 0.09, "gain": 0.14, "freq": _rng.randf_range(95.0, 145.0)})
 		"low_o2":
-			_voices.append({"type": "beep", "t": 0.0, "dur": 0.16, "gain": 0.22, "freq": 980.0})
+			_voices.append({"type": "beep", "t": 0.0, "dur": 0.16, "gain": 0.30, "freq": 1040.0})
+			_voices.append({"type": "beep", "t": -0.20, "dur": 0.16, "gain": 0.24, "freq": 880.0})
 		"refill":
-			_voices.append({"type": "refill", "t": 0.0, "dur": 0.65, "gain": 0.22, "freq": 320.0})
+			_voices.append({"type": "refill", "t": 0.0, "dur": 0.85, "gain": 0.34, "freq": 280.0})
 
 
 func _process(delta: float) -> void:
@@ -80,6 +85,29 @@ func _process(delta: float) -> void:
 			"gain": 0.09 if submerged else 0.055,
 			"freq": _rng.randf_range(58.0, 86.0) if submerged else _rng.randf_range(78.0, 112.0),
 		})
+
+	# Schedule dramatic scuba regulator inhale/exhale breathing & heartbeat underwater
+	if submerged:
+		var stress := clampf((0.45 - oxygen_pct) / 0.45, 0.0, 1.0)
+		_breath_timer -= delta
+		if _breath_timer <= 0.0:
+			_breath_timer = lerpf(4.2, 1.85, stress)
+			var br_gain := lerpf(0.14, 0.34, stress)
+			# Filtered inhale hiss followed by deeper regulator exhale
+			_voices.append({"type": "inhale", "t": 0.0, "dur": lerpf(1.25, 0.72, stress), "gain": br_gain, "freq": lerpf(420.0, 620.0, stress)})
+			_voices.append({"type": "exhale", "t": -lerpf(1.45, 0.82, stress), "dur": lerpf(1.35, 0.76, stress), "gain": br_gain * 1.1, "freq": lerpf(190.0, 290.0, stress)})
+
+		# Heavy muffled heartbeat when oxygen dips low OR inside a tight claustrophobic squeeze!
+		var hb_intensity := clampf((0.35 - oxygen_pct) / 0.35, 0.0, 1.0)
+		if in_squeeze:
+			hb_intensity = maxf(hb_intensity, 0.42)
+		if hb_intensity > 0.05:
+			_heartbeat_timer -= delta
+			if _heartbeat_timer <= 0.0:
+				_heartbeat_timer = lerpf(1.15, 0.46, hb_intensity)
+				var hb_gain := lerpf(0.24, 0.56, hb_intensity)
+				_voices.append({"type": "heartbeat", "t": 0.0, "dur": 0.24, "gain": hb_gain, "freq": 56.0})
+				_voices.append({"type": "heartbeat", "t": -0.22, "dur": 0.20, "gain": hb_gain * 0.78, "freq": 46.0})
 
 	# Schedule random ambient drips above water & scuba bubbles below
 	if submerged:
@@ -182,6 +210,17 @@ func _process(delta: float) -> void:
 						var env := sin(p * PI) * sin(p * PI)
 						var pitch_slide := freq * (1.0 - 0.14 * sin(p * PI))
 						sample += (sin(vt * TAU * pitch_slide) * 0.72 + sin(vt * TAU * pitch_slide * 1.5) * 0.28) * env * gain
+					"inhale":
+						var env := sin(p * PI) * (0.6 + 0.4 * p)
+						sample += (_lp_state * 2.4 + sin(vt * TAU * freq) * 0.06) * env * gain
+					"exhale":
+						var env := sin(p * PI) * (1.0 - 0.35 * p)
+						var wob := 1.0 + 0.28 * sin(vt * 26.0)
+						sample += (_lp_state * 2.8 * wob) * env * gain
+					"heartbeat":
+						var env := exp(-p * 6.5) * sin(clampf(p * 6.0, 0.0, 1.0) * PI * 0.5)
+						var f := freq * (1.0 - 0.35 * p)
+						sample += sin(vt * TAU * f) * env * gain
 			idx -= 1
 
 		sample = clampf(sample, -0.85, 0.85)

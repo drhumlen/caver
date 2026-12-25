@@ -167,21 +167,22 @@ func _build_layout() -> void:
 	_add_tunnel(Vector3(26.5, 4.4, -24.5), Vector3(25.2, 1.8, -28.0), 3.6, 4.4, 2.5)
 
 	# === 3. AIR POCKET BELL ("The Breathing Dome") ===
-	# Mid-cave dry dome at Y=0..+6.5, great refuge mid-dive!
+	# Mid-cave dry dome at Y=0..+6.5, crucial refuge inside the maze!
 	_add_chamber(Vector3(-8.0, 2.0, -22.0), Vector3(6.6, 5.6, 6.2), 2.8)
-	# Tight upper squeeze tunnel connecting directly back to the Cenote rim
+	# Tight claustrophobic upper squeeze tunnel connecting back to the Cenote rim
 	_add_chain(
 		[
 			Vector3(-5.8, 1.4, -8.5),
-			Vector3(-6.2, 1.6, -13.5),
+			Vector3(-6.4, 1.5, -12.8),
+			Vector3(-5.4, 1.6, -15.6),
 			Vector3(-7.4, 1.7, -18.0),
 		],
-		[2.9, 2.35, 2.8],
-		1.8
+		[2.7, 1.82, 1.76, 2.5],
+		1.45
 	)
 
 	# === 4. WEST SIPHON ("The Halocline Tunnel") ===
-	# Main underwater entry plunging west-northwest from cenote floor
+	# Winding underwater entry plunging west-northwest from cenote floor
 	_add_chain(
 		[
 			Vector3(-4.5, -3.2, -4.5),
@@ -190,18 +191,97 @@ func _build_layout() -> void:
 			Vector3(-23.5, -11.6, -24.2),
 			Vector3(-27.0, -13.2, -31.5),
 		],
-		[3.6, 3.0, 3.2, 3.5, 4.2],
-		2.2
+		[3.3, 2.35, 2.55, 2.7, 3.8],
+		1.9
 	)
-	# Rising bypass connecting West Siphon directly up into the Breathing Dome!
+	# Tight vertical-ish squeeze bypass connecting West Siphon up into the Breathing Dome!
 	_add_chain(
 		[
 			Vector3(-17.8, -9.0, -15.8),
-			Vector3(-13.8, -5.2, -19.4),
+			Vector3(-14.6, -5.8, -18.8),
+			Vector3(-12.0, -3.2, -20.6),
 			Vector3(-9.8, -1.8, -21.8),
 		],
-		[2.7, 2.45, 3.1],
-		2.0
+		[2.3, 1.78, 1.75, 2.8],
+		1.5
+	)
+
+	# === MAZE BRANCHES & TIGHT SQUEEZES ===
+	# Branch A: "The Serpent Squeeze" — winding low-ceiling crawl looping under the Cenote
+	# from the West Siphon south side straight over to the East Amber Siphon!
+	_add_chain(
+		[
+			Vector3(-10.5, -5.8, -9.8),
+			Vector3(-9.2, -7.8, -4.2),
+			Vector3(-2.5, -8.8, 0.8),
+			Vector3(5.8, -8.2, -1.2),
+			Vector3(14.0, -7.5, -4.2),
+		],
+		[2.3, 1.78, 1.72, 1.85, 2.3],
+		1.45
+	)
+	# Branch B: "The Blind Fracture" — tense tight dead-end off the West Siphon (disorienting!)
+	_add_chain(
+		[
+			Vector3(-23.5, -11.6, -24.2),
+			Vector3(-31.2, -11.2, -21.8),
+			Vector3(-35.8, -9.8, -17.5),
+		],
+		[2.1, 1.76, 2.3],
+		1.45
+	)
+	# Branch C: "Upper Fault Loop" — tight winding tunnel linking Breathing Dome directly
+	# to the mid-tunnel between Column Hall & Crystal Cathedral!
+	_add_chain(
+		[
+			Vector3(-6.2, -1.5, -26.5),
+			Vector3(-4.5, -5.8, -31.2),
+			Vector3(-1.5, -9.2, -35.8),
+		],
+		[2.1, 1.76, 2.4],
+		1.45
+	)
+	# Branch D: "Silt Corkscrew" — sneaky maze loop linking Deep Rise back toward Amber Vault
+	_add_chain(
+		[
+			Vector3(22.8, -13.5, -37.2),
+			Vector3(31.5, -15.5, -33.8),
+			Vector3(37.8, -16.8, -26.5),
+			Vector3(38.2, -15.8, -18.2),
+		],
+		[2.4, 1.82, 1.78, 2.4],
+		1.5
+	)
+	# Branch E: "Echoing Dead-End Pocket" off the dry upper Arch (silent false lead!)
+	_add_chain(
+		[
+			Vector3(19.5, 5.2, 0.5),
+			Vector3(21.2, 5.8, 7.2),
+			Vector3(24.8, 6.2, 11.4),
+		],
+		[2.2, 1.80, 2.6],
+		1.5
+	)
+	# Branch F: "Low Cathedral Crawl" — narrow flooded squeeze slipping beneath the dry Crystal Island
+	_add_chain(
+		[
+			Vector3(14.2, -6.8, -33.6),
+			Vector3(18.8, -9.6, -29.2),
+			Vector3(24.2, -9.8, -27.5),
+			Vector3(29.8, -7.2, -25.2),
+		],
+		[2.3, 1.76, 1.74, 2.3],
+		1.45
+	)
+	# Branch G: "Deep Abyssal Pocket" — eerie silent dead-end off the Bio Grotto
+	_add_chain(
+		[
+			Vector3(-18.2, -31.0, -52.5),
+			Vector3(-23.0, -32.2, -58.5),
+			Vector3(-27.8, -32.5, -60.2),
+		],
+		[2.3, 1.82, 2.9],
+		1.5
 	)
 
 	# === 5. SUNKEN COLUMN HALL ===
@@ -267,16 +347,17 @@ func _build_layout() -> void:
 	_add_solid_ellipsoid(Vector3(24.0, -0.5, -31.8), Vector3(4.3, 1.85, 3.8), 1.5)
 
 	# === 10. CRYSTAL <-> COLUMN HALL TUNNEL ===
-	# Atmospheric mid-depth underwater loop connecting east & west wings
+	# Narrower, eerie winding underwater passage linking east & west wings
 	_add_chain(
 		[
 			Vector3(-18.5, -11.8, -35.5),
-			Vector3(-8.2, -10.4, -36.8),
-			Vector3(3.0, -8.8, -35.5),
+			Vector3(-10.5, -11.2, -39.2),
+			Vector3(-3.2, -9.8, -34.4),
+			Vector3(4.5, -9.4, -38.0),
 			Vector3(14.2, -6.8, -33.6),
 		],
-		[3.6, 3.1, 3.0, 3.8],
-		2.2
+		[3.1, 2.1, 1.88, 2.15, 3.2],
+		1.7
 	)
 	# Subtle underwater window pillar framing the east end
 	_add_pillar(Vector3(12.5, -13.0, -33.8), Vector3(12.8, -1.0, -33.4), 1.05, 1.1)

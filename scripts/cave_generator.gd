@@ -249,14 +249,14 @@ func _build_crystals(crystal_nrm: Texture2D, seed_val: int) -> void:
 	mat_amethyst.set_shader_parameter("crystal_normal", crystal_nrm)
 	mat_amethyst.set_shader_parameter("base_color", Vector3(0.68, 0.28, 0.98))
 	mat_amethyst.set_shader_parameter("glow_color", Vector3(0.82, 0.42, 1.0))
-	mat_amethyst.set_shader_parameter("emission_strength", 1.35)
+	mat_amethyst.set_shader_parameter("emission_strength", 0.58)
 
 	var mat_aqua := ShaderMaterial.new()
 	mat_aqua.shader = load("res://shaders/crystal.gdshader") as Shader
 	mat_aqua.set_shader_parameter("crystal_normal", crystal_nrm)
 	mat_aqua.set_shader_parameter("base_color", Vector3(0.24, 0.78, 0.98))
 	mat_aqua.set_shader_parameter("glow_color", Vector3(0.35, 0.94, 1.0))
-	mat_aqua.set_shader_parameter("emission_strength", 1.25)
+	mat_aqua.set_shader_parameter("emission_strength", 0.52)
 
 	var meshes: Array[ArrayMesh] = []
 	for k in range(4):
@@ -302,7 +302,7 @@ func _build_bio_flora(seed_val: int) -> void:
 	mat_cyan.shader = load("res://shaders/bio_glow.gdshader") as Shader
 	mat_cyan.set_shader_parameter("base_color", Vector3(0.05, 0.22, 0.30))
 	mat_cyan.set_shader_parameter("glow_color", Vector3(0.08, 0.98, 0.88))
-	mat_cyan.set_shader_parameter("intensity", 1.8)
+	mat_cyan.set_shader_parameter("intensity", 0.92)
 
 	var mat_violet := ShaderMaterial.new()
 	mat_violet.shader = load("res://shaders/bio_glow.gdshader") as Shader
@@ -310,7 +310,7 @@ func _build_bio_flora(seed_val: int) -> void:
 	mat_violet.set_shader_parameter("glow_color", Vector3(0.38, 0.56, 1.0))
 	mat_violet.set_shader_parameter("pulse_speed", 1.15)
 	mat_violet.set_shader_parameter("phase", 1.9)
-	mat_violet.set_shader_parameter("intensity", 1.9)
+	mat_violet.set_shader_parameter("intensity", 0.95)
 
 	var meshes: Array[ArrayMesh] = []
 	for k in range(4):
@@ -320,15 +320,13 @@ func _build_bio_flora(seed_val: int) -> void:
 	container.name = "BioFlora"
 	add_child(container)
 
+	# Strictly rare & isolated inside the deepest Bioluminescent Grotto biome only
 	var origins := [
-		Vector3(-18.0, -30.5, -52.0),
-		Vector3(-8.0, -29.8, -51.5),
-		Vector3(3.5, -29.5, -51.0),
-		Vector3(14.0, -28.0, -45.5),
-		Vector3(-26.5, -26.0, -46.5),
+		Vector3(-12.0, -30.0, -52.0),
+		Vector3(0.5, -29.8, -51.4),
 	]
 	for o in origins:
-		for _i in range(18):
+		for _i in range(11):
 			var dir := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.9, 0.45), rng.randf_range(-1.0, 1.0)).normalized()
 			var hit := sdf.ray_to_surface(o, dir, 14.0, 0.35)
 			if not hit["hit"]:
@@ -353,7 +351,7 @@ func _build_amber_vault_deposits(seed_val: int) -> void:
 	mat_amber.set_shader_parameter("crystal_normal", load("res://assets/textures/crystal_normal.png") as Texture2D)
 	mat_amber.set_shader_parameter("base_color", Vector3(0.95, 0.52, 0.14))
 	mat_amber.set_shader_parameter("glow_color", Vector3(1.0, 0.66, 0.18))
-	mat_amber.set_shader_parameter("emission_strength", 1.25)
+	mat_amber.set_shader_parameter("emission_strength", 0.56)
 
 	var mesh := PropMeshes.make_crystal_cluster(5, 1.0, seed_val + 777)
 	var container := Node3D.new()
@@ -396,8 +394,8 @@ func _build_underwater_corals(seed_val: int) -> void:
 		cm.shader = load("res://shaders/coral_glow.gdshader") as Shader
 		cm.set_shader_parameter("base_color", p["base"])
 		cm.set_shader_parameter("tip_color", p["tip"])
-		cm.set_shader_parameter("glow_intensity", 2.05)
-		cm.set_shader_parameter("sway_amount", 0.09)
+		cm.set_shader_parameter("glow_intensity", 1.02)
+		cm.set_shader_parameter("sway_amount", 0.08)
 		cm.set_shader_parameter("phase", float(i) * 1.4)
 		coral_mats.append(cm)
 
@@ -411,21 +409,13 @@ func _build_underwater_corals(seed_val: int) -> void:
 	container.name = "UnderwaterCorals"
 	add_child(container)
 
+	# Rare, biome-exclusive reef oases — most of the cave remains stark dark limestone!
 	var coral_zones := [
-		{"c": Vector3(0.0, -3.2, -1.0), "r": 8.5, "n": 24, "pal": [0, 4, 1]},
-		{"c": Vector3(-11.0, -6.2, -10.5), "r": 6.5, "n": 18, "pal": [0, 2, 1]},
-		{"c": Vector3(-19.0, -9.8, -19.0), "r": 7.0, "n": 20, "pal": [0, 4, 2]},
-		{"c": Vector3(-28.0, -14.5, -35.0), "r": 11.5, "n": 38, "pal": [0, 2, 1, 4]},
-		{"c": Vector3(-2.0, -9.5, -35.8), "r": 9.5, "n": 20, "pal": [0, 2, 4]},
-		{"c": Vector3(-27.0, -24.5, -45.5), "r": 7.0, "n": 16, "pal": [0, 2]},
-		{"c": Vector3(-8.0, -30.0, -51.5), "r": 12.0, "n": 38, "pal": [0, 2, 4, 1]},
-		{"c": Vector3(14.5, -24.0, -43.5), "r": 8.0, "n": 16, "pal": [0, 2, 1]},
-		{"c": Vector3(24.0, -6.8, -32.0), "r": 9.5, "n": 26, "pal": [2, 0, 1]},
-		{"c": Vector3(36.8, -15.8, -11.2), "r": 8.5, "n": 28, "pal": [3, 1, 0]},
-		{"c": Vector3(18.5, -8.5, -5.2), "r": 7.0, "n": 14, "pal": [3, 1]},
+		{"c": Vector3(-8.0, -30.0, -51.5), "r": 11.0, "n": 18, "pal": [0, 2, 4]}, # Bioluminescent Grotto only
+		{"c": Vector3(36.8, -15.8, -11.2), "r": 7.8, "n": 14, "pal": [3, 1]},     # Amber Vault only
 	]
 
-	var light_budget := 18
+	var light_budget := 4
 	for z in coral_zones:
 		var c: Vector3 = z["c"]
 		var rad: float = z["r"]
@@ -463,9 +453,9 @@ func _build_underwater_corals(seed_val: int) -> void:
 			if light_budget > 0 and lights_in_zone < 2 and rng.randf() < 0.24:
 				var cl := OmniLight3D.new()
 				cl.light_color = palettes[pal_idx]["light"]
-				cl.light_energy = 0.16
-				cl.omni_range = 3.2
-				cl.omni_attenuation = 2.1
+				cl.light_energy = 0.09
+				cl.omni_range = 2.6
+				cl.omni_attenuation = 2.2
 				cl.position = hp + hit["normal"] * 0.55
 				cl.shadow_enabled = false
 				container.add_child(cl)

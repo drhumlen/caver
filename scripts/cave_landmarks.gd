@@ -321,21 +321,20 @@ func _build_glowworms(sdf: CaveSDF, seed_val: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_val + 1401
 
-	var mat_thread := _mat(Color(0.35, 0.85, 1.0), 0.2, 0.0, Color(0.18, 0.72, 0.96), 0.65)
-	var mat_bead := _mat(Color(0.42, 0.98, 1.0), 0.1, 0.0, Color(0.32, 0.95, 1.0), 5.2)
+	var mat_thread := _mat(Color(0.24, 0.65, 0.80), 0.2, 0.0, Color(0.12, 0.48, 0.68), 0.35)
+	var mat_bead := _mat(Color(0.32, 0.86, 0.96), 0.1, 0.0, Color(0.22, 0.80, 0.95), 2.35)
 
 	var bead_mesh := SphereMesh.new()
-	bead_mesh.radius = 0.036
-	bead_mesh.height = 0.072
+	bead_mesh.radius = 0.032
+	bead_mesh.height = 0.064
 	var thread_mesh := CylinderMesh.new()
 	thread_mesh.top_radius = 0.005
 	thread_mesh.bottom_radius = 0.005
 
+	# Rare biome-specific glowworm pocket: Breathing Dome sanctuary + sparse Crystal ceiling
 	var zones := [
-		{"c": Vector3(23.0, 6.2, -5.0), "r": 7.5, "n": 24},
-		{"c": Vector3(-8.0, 3.0, -22.0), "r": 5.2, "n": 28},
-		{"c": Vector3(24.0, 6.0, -32.0), "r": 10.0, "n": 40},
-		{"c": Vector3(0.0, 5.0, 10.0), "r": 6.5, "n": 18},
+		{"c": Vector3(-8.0, 3.0, -22.0), "r": 4.8, "n": 18},
+		{"c": Vector3(24.0, 6.2, -32.0), "r": 8.0, "n": 12},
 	]
 	var container := Node3D.new()
 	container.name = "CaveGlowworms"
@@ -375,14 +374,11 @@ func _build_jellyfish(seed_val: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_val + 1607
 
+	# Rare eerie solitary drifters strictly in the deepest Abyssal / Bio-Grotto biome
 	var specs := [
-		{"pos": Vector3(-27.5, -10.5, -33.5), "col": Color(0.28, 0.92, 1.0), "sc": 1.0},
-		{"pos": Vector3(-30.0, -14.0, -37.0), "col": Color(0.68, 0.48, 1.0), "sc": 0.78},
-		{"pos": Vector3(-13.5, -28.0, -51.5), "col": Color(0.18, 1.0, 0.86), "sc": 1.25},
-		{"pos": Vector3(-4.0, -27.2, -52.8), "col": Color(0.45, 0.62, 1.0), "sc": 0.95},
-		{"pos": Vector3(6.5, -28.5, -49.5), "col": Color(0.95, 0.48, 0.82), "sc": 0.88},
-		{"pos": Vector3(21.5, -5.2, -31.0), "col": Color(0.82, 0.46, 1.0), "sc": 0.82},
-		{"pos": Vector3(36.0, -13.2, -11.5), "col": Color(1.0, 0.72, 0.32), "sc": 0.90},
+		{"pos": Vector3(-13.5, -28.0, -51.5), "col": Color(0.14, 0.88, 0.78), "sc": 1.15},
+		{"pos": Vector3(-2.5, -27.4, -52.6), "col": Color(0.38, 0.56, 0.96), "sc": 0.92},
+		{"pos": Vector3(-27.2, -24.5, -45.5), "col": Color(0.22, 0.78, 0.92), "sc": 0.85},
 	]
 
 	for i in range(specs.size()):
@@ -395,11 +391,11 @@ func _build_jellyfish(seed_val: int) -> void:
 		add_child(root)
 
 		var mat_bell := StandardMaterial3D.new()
-		mat_bell.albedo_color = Color(col.r, col.g, col.b, 0.46)
+		mat_bell.albedo_color = Color(col.r, col.g, col.b, 0.38)
 		mat_bell.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat_bell.emission_enabled = true
 		mat_bell.emission = col
-		mat_bell.emission_energy_multiplier = 2.4
+		mat_bell.emission_energy_multiplier = 1.15
 		mat_bell.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 		var bell := MeshInstance3D.new()
@@ -428,8 +424,8 @@ func _build_jellyfish(seed_val: int) -> void:
 
 		var l := OmniLight3D.new()
 		l.light_color = col
-		l.light_energy = 1.15
-		l.omni_range = 7.5
+		l.light_energy = 0.42
+		l.omni_range = 4.6
 		l.shadow_enabled = false
 		root.add_child(l)
 
@@ -448,15 +444,14 @@ func _build_cave_fish(seed_val: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_val + 1901
 
-	var mat_fish := _mat(Color(0.62, 0.88, 0.96), 0.2, 0.6, Color(0.24, 0.78, 0.92), 1.0)
+	var mat_fish := _mat(Color(0.55, 0.78, 0.88), 0.25, 0.6, Color(0.18, 0.58, 0.72), 0.32)
 	var fish_mesh := BoxMesh.new()
 	fish_mesh.size = Vector3(0.055, 0.095, 0.28)
 
+	# Rare silent fish schools (Cenote pool & deep Column Hall only)
 	var school_defs := [
-		{"center": Vector3(0.0, -2.5, -1.5), "r": 3.4, "n": 14, "spd": 0.42},
-		{"center": Vector3(-16.0, -8.5, -15.5), "r": 2.1, "n": 10, "spd": 0.55},
-		{"center": Vector3(-28.0, -12.5, -34.5), "r": 4.2, "n": 16, "spd": 0.36},
-		{"center": Vector3(24.0, -5.0, -32.0), "r": 3.2, "n": 12, "spd": 0.40},
+		{"center": Vector3(0.0, -2.5, -1.5), "r": 3.4, "n": 9, "spd": 0.40},
+		{"center": Vector3(-28.0, -12.5, -34.5), "r": 4.2, "n": 10, "spd": 0.32},
 	]
 	for si in range(school_defs.size()):
 		var sd: Dictionary = school_defs[si]
@@ -499,7 +494,7 @@ func _process(delta: float) -> void:
 		)
 		var bell: Node3D = jf["bell"]
 		bell.scale = Vector3(1.0 + pulse * 0.14, 1.0 - pulse * 0.18, 1.0 + pulse * 0.14)
-		(jf["light"] as OmniLight3D).light_energy = 1.05 + pulse * 0.35
+		(jf["light"] as OmniLight3D).light_energy = 0.38 + pulse * 0.16
 
 	# Orbit serene cave fish schools
 	for sc in _fish_schools:
