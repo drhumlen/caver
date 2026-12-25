@@ -92,6 +92,7 @@ func build_world(seed_value: int = 1337) -> void:
 	_build_biome_lights()
 	_build_beacons()
 	_build_ambient_particles()
+	_build_ground_fog_banks(seed_value)
 	_build_water_drips()
 	_build_initial_camp_flare()
 
@@ -641,6 +642,51 @@ func _build_ambient_particles() -> void:
 	quad.material = qmat
 	motes.draw_pass_1 = quad
 	add_child(motes)
+
+
+func _build_ground_fog_banks(seed_val: int) -> void:
+	"""True 3D volumetric FogVolumes hugging the floors of murky passages like rolling fog over ground."""
+	var noise := FastNoiseLite.new()
+	noise.seed = seed_val + 444
+	noise.frequency = 0.09
+	noise.fractal_octaves = 3
+	var ntex := NoiseTexture3D.new()
+	ntex.noise = noise
+	ntex.width = 48
+	ntex.height = 24
+	ntex.depth = 48
+	ntex.seamless = true
+
+	var bank_defs := [
+		{"pos": Vector3(-16.5, -10.8, -14.8), "size": Vector3(11.0, 3.2, 11.0), "dens": 0.42}, # West Siphon floor
+		{"pos": Vector3(-2.5, -9.8, 0.8), "size": Vector3(10.0, 2.6, 8.5), "dens": 0.48},    # Serpent Squeeze floor
+		{"pos": Vector3(-28.5, -18.5, -35.8), "size": Vector3(16.0, 3.8, 16.0), "dens": 0.46}, # Column Hall silt bed
+		{"pos": Vector3(31.5, -16.8, -33.8), "size": Vector3(10.5, 3.0, 10.5), "dens": 0.44}, # Silt Corkscrew
+		{"pos": Vector3(-25.8, -31.8, -47.8), "size": Vector3(12.0, 3.2, 12.0), "dens": 0.40}, # Abyssal Chimney base
+		{"pos": Vector3(-10.0, -33.6, -52.2), "size": Vector3(18.0, 3.2, 12.0), "dens": 0.36}, # Bio Grotto low mist
+	]
+
+	var container := Node3D.new()
+	container.name = "GroundFogBanks"
+	add_child(container)
+
+	for i in range(bank_defs.size()):
+		var bd: Dictionary = bank_defs[i]
+		var fv := FogVolume.new()
+		fv.name = "FogBank_%d" % i
+		fv.position = bd["pos"]
+		fv.size = bd["size"]
+		fv.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
+
+		var fmat := FogMaterial.new()
+		fmat.density = bd["dens"]
+		fmat.albedo = Color(0.24, 0.23, 0.17)
+		fmat.emission = Color(0.0, 0.0, 0.0)
+		fmat.height_falloff = 1.6 # Hugs the floor like low ground fog!
+		fmat.edge_fade = 0.65
+		fmat.density_texture = ntex
+		fv.material = fmat
+		container.add_child(fv)
 
 
 func _build_water_drips() -> void:

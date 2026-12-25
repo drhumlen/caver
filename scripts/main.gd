@@ -255,9 +255,9 @@ func _process(delta: float) -> void:
 		var deep := Color(0.0, 0.0, 0.002)
 		var mud_fog := Color(0.028, 0.024, 0.014)
 		target_fog_col = shallow.lerp(deep, depth_norm).lerp(mud_fog, murk * 0.72)
-		# Heavy visibility drop during provoked silt-out!
-		target_fog_dens = lerpf(0.044, 0.058, depth_norm) + murk * 0.19
-		target_vol_dens = lerpf(0.030, 0.040, depth_norm) + murk * 0.085
+		# Let 3D ground-hugging FogVolumes & silt particles drive the murk instead of flat screen haze
+		target_fog_dens = lerpf(0.044, 0.058, depth_norm) + murk * 0.065
+		target_vol_dens = lerpf(0.030, 0.040, depth_norm) + murk * 0.045
 		target_amb = 0.0
 		# Classic headlamp backscatter shimmer inside thick murky silt
 		if _player.diver.beam_cone.visible:

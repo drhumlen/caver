@@ -42,13 +42,10 @@ void fragment() {
 	// Splash droplet sheen flash on crossing waterline
 	col = mix(col, vec3(0.65, 0.95, 1.0), splash_flash * 0.38);
 
-	// Murky silt-out mudder clouding vision when floor/walls are provoked!
-	if (silt_haze > 0.005) {
-		float swirl = 0.5 + 0.5 * sin(uv.x * 7.5 + TIME * 0.65 + sin(uv.y * 5.0 - TIME * 0.42) * 1.4);
-		float n_haze = 0.65 + 0.35 * sin(uv.y * 12.0 - TIME * 0.5 + uv.x * 4.0);
-		vec3 mud_col = mix(vec3(0.07, 0.08, 0.06), vec3(0.16, 0.14, 0.09), swirl * n_haze);
-		float haze_amt = silt_haze * (0.42 + 0.34 * swirl);
-		col = mix(col, mud_col, clamp(haze_amt, 0.0, 0.72));
+	// Very faint subtle softness only at peak silt-out; primary effect is real 3D volumetric fog & particles!
+	if (silt_haze > 0.65) {
+		float edge_silt = smoothstep(0.65, 1.0, silt_haze) * 0.14;
+		col = mix(col, vec3(0.08, 0.08, 0.06), edge_silt);
 	}
 
 	// Low-oxygen warning pulse vignette

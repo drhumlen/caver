@@ -49,6 +49,8 @@ var _guideline: GuidelineSystem
 var _rescue: RescueMission
 var _bubbles: GPUParticles3D
 var _silt: GPUParticles3D
+var _silt_fog: FogVolume
+var _silt_fog_mat: FogMaterial
 var _marine_snow: GPUParticles3D
 var _fx_mat: ShaderMaterial
 
@@ -185,34 +187,61 @@ func _setup_particles() -> void:
 	var soft_silt_tex := PropMeshes.make_soft_dot_texture(64, 0.08)
 	var fine_dot_tex := PropMeshes.make_soft_dot_texture(64, 0.24)
 
-	# 2. Thick billowing silt/mudder cloud provoked near floors/walls
+	# 2. Billowing particle-based ground silt cloud provoked near floors/walls
 	_silt = GPUParticles3D.new()
 	_silt.emitting = false
-	_silt.amount = 64
-	_silt.lifetime = 4.6
+	_silt.amount = 96
+	_silt.lifetime = 5.4
 	_silt.local_coords = false
 	var sp := ParticleProcessMaterial.new()
-	sp.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	sp.emission_sphere_radius = 0.85
-	sp.direction = Vector3(0.0, 0.25, 0.0)
-	sp.spread = 110.0
-	sp.initial_velocity_min = 0.16
-	sp.initial_velocity_max = 0.65
-	sp.gravity = Vector3(0.0, -0.04, 0.0)
-	sp.scale_min = 0.8
-	sp.scale_max = 1.9
+	sp.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	sp.emission_box_extents = Vector3(1.15, 0.35, 1.15)
+	sp.direction = Vector3(0.0, 0.22, 0.0)
+	sp.spread = 135.0
+	sp.initial_velocity_min = 0.14
+	sp.initial_velocity_max = 0.58
+	sp.gravity = Vector3(0.0, -0.028, 0.0)
+	sp.scale_min = 0.9
+	sp.scale_max = 2.2
 	_silt.process_material = sp
 	var sq := QuadMesh.new()
-	sq.size = Vector2(0.75, 0.75)
+	sq.size = Vector2(0.85, 0.85)
 	var sm := StandardMaterial3D.new()
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	sm.albedo_texture = soft_silt_tex
-	sm.albedo_color = Color(0.32, 0.29, 0.20, 0.36)
+	sm.albedo_color = Color(0.30, 0.28, 0.20, 0.32)
 	sq.material = sm
 	_silt.draw_pass_1 = sq
 	add_child(_silt)
-	_silt.position = Vector3(0.0, -0.55, 0.0)
+	_silt.position = Vector3(0.0, -0.62, 0.0)
+
+	# 2b. Real 3D volumetric provoked silt FogVolume hovering low around the diver
+	var snoise := FastNoiseLite.new()
+	snoise.seed = 909
+	snoise.frequency = 0.14
+	snoise.fractal_octaves = 2
+	var sntex := NoiseTexture3D.new()
+	sntex.noise = snoise
+	sntex.width = 32
+	sntex.height = 16
+	sntex.depth = 32
+	sntex.seamless = true
+
+	_silt_fog = FogVolume.new()
+	_silt_fog.name = "ProvokedSiltFog"
+	_silt_fog.size = Vector3(9.5, 3.6, 9.5)
+	_silt_fog.position = Vector3(0.0, -0.65, 0.0)
+	_silt_fog.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
+	_silt_fog_mat = FogMaterial.new()
+	_silt_fog_mat.density = 0.0
+	_silt_fog_mat.albedo = Color(0.28, 0.26, 0.18)
+	_silt_fog_mat.emission = Color(0.0, 0.0, 0.0)
+	_silt_fog_mat.height_falloff = 1.4
+	_silt_fog_mat.edge_fade = 0.72
+	_silt_fog_mat.density_texture = sntex
+	_silt_fog.material = _silt_fog_mat
+	add_child(_silt_fog)
 
 	# 3. Rare fine-grained round marine snow / cave dust surrounding the diver
 	_marine_snow = GPUParticles3D.new()
@@ -610,6 +639,10 @@ func _physics_process(delta: float) -> void:
 	var elevation := global_position.y - CaveSDF.WATER_LEVEL
 	if depth > max_depth_reached:
 		max_depth_reached = depth
+	# Drive 3D volumetric provoked silt fog bank around the diver
+	if _silt_fog_mat:
+		_silt_fog_mat.density = (silt_level * 1.15) if is_submerged else 0.0
+
 	if _fx_mat:
 		_cur_submerged = lerpf(_cur_submerged, 1.0 if cam_sub else 0.0, clampf(delta * 14.0, 0.0, 1.0))
 		var total_murk := clampf(ambient_murk * 0.65 + silt_level * 0.92, 0.0, 1.0) if cam_sub else 0.0
