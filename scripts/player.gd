@@ -96,6 +96,12 @@ func setup(cave: CaveGenerator, guideline: GuidelineSystem, fx_material: ShaderM
 	_yaw = 0.0
 	_pitch = -0.24
 
+	# Smooth slope climbing & easy water-exit traction
+	floor_max_angle = deg_to_rad(66.0)
+	floor_snap_length = 0.35
+	floor_stop_on_slope = true
+	wall_min_slide_angle = deg_to_rad(12.0)
+
 	# Physics capsule matching our tall articulated diver character
 	var col := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
@@ -491,6 +497,13 @@ func _physics_process(delta: float) -> void:
 		var accel := 4.4 if desired.length_squared() > 0.01 else 2.6
 		velocity = velocity.lerp(desired * speed, clampf(delta * accel, 0.0, 1.0))
 
+		# Smooth shoreline exit assist: swimming forward near the surface against a bank lifts you right out!
+		if global_position.y > CaveSDF.WATER_LEVEL - 1.45:
+			if want_up:
+				velocity.y = maxf(velocity.y, 5.8)
+			elif is_on_wall() and in_vec.length() > 0.25:
+				velocity.y = maxf(velocity.y, 4.6)
+
 		# Smoothly orient our little diver toward camera aim yaw so headlamp illuminates ahead!
 		diver.rotation.y = lerp_angle(diver.rotation.y, _smooth_yaw, clampf(delta * 8.5, 0.0, 1.0))
 
@@ -565,9 +578,12 @@ func _physics_process(delta: float) -> void:
 			velocity.x = lerpf(velocity.x, move_dir.x * speed, delta * 3.5)
 			velocity.z = lerpf(velocity.z, move_dir.z * speed, delta * 3.5)
 
-		# Smooth exit climb out of water when holding Ascend near waterline
-		if global_position.y < CaveSDF.WATER_LEVEL + 0.45 and want_up:
-			velocity.y = maxf(velocity.y, 4.2)
+		# Smooth climbing / vaulting straight out of pool onto shoreline slopes
+		if global_position.y < CaveSDF.WATER_LEVEL + 0.85 and (want_up or (is_on_wall() and move_dir.length() > 0.25)):
+			velocity.y = maxf(velocity.y, 6.2 if want_up else 4.2)
+		elif is_on_wall() and not is_on_floor() and move_dir.length() > 0.35 and velocity.y > -2.5:
+			# Subtle steep-slope scramble assist when pushing into damp rock banks
+			velocity.y = maxf(velocity.y, 2.8)
 		else:
 			velocity.y -= GRAVITY * delta
 

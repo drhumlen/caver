@@ -143,9 +143,10 @@ func _build_layout() -> void:
 	# Dry sunlit entry cavern alcove on the south side (spawn ledge)
 	_add_chamber(Vector3(0.0, 4.6, 10.2), Vector3(8.5, 4.6, 6.8), 2.8)
 	# Solid limestone landing shelf so spawn is reliably dry above Y=1.0
-	_add_solid_ellipsoid(Vector3(0.0, -0.35, 10.8), Vector3(7.4, 1.85, 4.9), 1.4)
-	# Gentle sloping dive ramp on the west side of the ledge into the pool
-	_add_solid_ellipsoid(Vector3(-4.2, -1.4, 7.6), Vector3(3.6, 1.7, 3.4), 1.6)
+	_add_solid_ellipsoid(Vector3(0.0, -0.35, 10.8), Vector3(7.4, 1.85, 4.9), 1.6)
+	# Wide, gentle sloping dive ramp from the pool straight up onto the cenote ledge
+	_add_solid_ellipsoid(Vector3(-3.8, -1.25, 7.0), Vector3(4.6, 1.55, 4.4), 2.2)
+	_add_solid_ellipsoid(Vector3(0.0, -1.55, 6.6), Vector3(4.8, 1.35, 3.6), 2.0)
 
 	# === 2. DRY UPPER GALLERY ("The Echoing Arch") ===
 	# Loops east from cenote ledge over to Crystal Cathedral balcony
