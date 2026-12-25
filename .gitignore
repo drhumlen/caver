@@ -1,0 +1,29 @@
+# Godot 4 generated caches and local state
+.godot/
+.nomedia
+
+# Exported builds and signing artifacts
+export_presets.cfg
+exports/
+builds/
+*.pck
+*.apk
+*.aab
+*.ipa
+*.dmg
+*.exe
+*.x86_64
+*.arm64
+
+# Mono / C# (if added later)
+.mono/
+data_*/
+mono_crash.*.json
+
+# Editor / Python / OS clutter
+__pycache__/
+*.py[cod]
+*.swp
+*~
+.DS_Store
+Thumbs.db

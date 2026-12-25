@@ -1,0 +1,188 @@
+class_name DiveAudio
+extends Node
+## Real-time procedural audio synthesizer (zero external audio files needed).
+## Produces cave air/underwater ambience, water drips, bubbles, splash, sonar ping,
+## beacon harmonic chimes, piton clinks, glowstick pops, footsteps, and O2 alerts.
+
+var _player: AudioStreamPlayer
+var _playback: AudioStreamGeneratorPlayback
+var _sample_rate: float = 22050.0
+var _phase: float = 0.0
+var _rng := RandomNumberGenerator.new()
+
+var submerged: bool = false
+var depth_norm: float = 0.0
+
+# Low-pass filter state for ambient bed
+var _lp_state: float = 0.0
+var _drip_timer: float = 2.4
+var _bubble_timer: float = 3.0
+var _moan_timer: float = 8.0
+
+# Active one-shot voices: {type, t, dur, freq, gain, extra}
+var _voices: Array[Dictionary] = []
+
+
+func _ready() -> void:
+	_rng.randomize()
+	var gen := AudioStreamGenerator.new()
+	gen.mix_rate = _sample_rate
+	gen.buffer_length = 0.15
+
+	_player = AudioStreamPlayer.new()
+	_player.stream = gen
+	_player.volume_db = -4.0
+	add_child(_player)
+	_player.play()
+	_playback = _player.get_stream_playback() as AudioStreamGeneratorPlayback
+
+
+func play_splash(entering: bool) -> void:
+	_voices.append({"type": "splash", "t": 0.0, "dur": 0.55 if entering else 0.38, "gain": 0.42, "freq": 180.0 if entering else 320.0})
+
+
+func play_sonar() -> void:
+	_voices.append({"type": "sonar", "t": 0.0, "dur": 2.4, "gain": 0.36, "freq": 1240.0})
+
+
+func play_tool(kind: String) -> void:
+	match kind:
+		"light":
+			_voices.append({"type": "click", "t": 0.0, "dur": 0.06, "gain": 0.25, "freq": 1400.0})
+		"glowstick":
+			_voices.append({"type": "pop", "t": 0.0, "dur": 0.14, "gain": 0.24, "freq": 420.0})
+		"piton":
+			_voices.append({"type": "clink", "t": 0.0, "dur": 0.32, "gain": 0.26, "freq": 2150.0})
+		"beacon":
+			_voices.append({"type": "chime", "t": 0.0, "dur": 2.2, "gain": 0.38, "freq": 523.25})
+			_voices.append({"type": "chime", "t": -0.18, "dur": 2.0, "gain": 0.28, "freq": 659.25})
+			_voices.append({"type": "chime", "t": -0.36, "dur": 1.9, "gain": 0.24, "freq": 783.99})
+		"step":
+			_voices.append({"type": "step", "t": 0.0, "dur": 0.09, "gain": 0.14, "freq": _rng.randf_range(95.0, 145.0)})
+		"low_o2":
+			_voices.append({"type": "beep", "t": 0.0, "dur": 0.16, "gain": 0.22, "freq": 980.0})
+		"refill":
+			_voices.append({"type": "refill", "t": 0.0, "dur": 0.65, "gain": 0.22, "freq": 320.0})
+
+
+func _process(delta: float) -> void:
+	if _playback == null:
+		return
+
+	# Schedule haunting distant cavern resonance / underwater whale-like hum
+	_moan_timer -= delta
+	if _moan_timer <= 0.0:
+		_moan_timer = _rng.randf_range(11.0, 22.0)
+		_voices.append({
+			"type": "moan",
+			"t": 0.0,
+			"dur": _rng.randf_range(4.2, 6.8),
+			"gain": 0.09 if submerged else 0.055,
+			"freq": _rng.randf_range(58.0, 86.0) if submerged else _rng.randf_range(78.0, 112.0),
+		})
+
+	# Schedule random ambient drips above water & scuba bubbles below
+	if submerged:
+		_bubble_timer -= delta
+		if _bubble_timer <= 0.0:
+			_bubble_timer = _rng.randf_range(2.2, 4.0)
+			for i in range(4):
+				_voices.append({
+					"type": "bubble",
+					"t": -float(i) * _rng.randf_range(0.05, 0.14),
+					"dur": _rng.randf_range(0.09, 0.18),
+					"gain": _rng.randf_range(0.08, 0.15),
+					"freq": _rng.randf_range(220.0, 460.0),
+				})
+	else:
+		_drip_timer -= delta
+		if _drip_timer <= 0.0:
+			_drip_timer = _rng.randf_range(1.8, 5.2)
+			_voices.append({
+				"type": "drip",
+				"t": 0.0,
+				"dur": 0.18,
+				"gain": _rng.randf_range(0.06, 0.13),
+				"freq": _rng.randf_range(860.0, 1650.0),
+			})
+
+	var frames := _playback.get_frames_available()
+	if frames <= 0:
+		return
+
+	var dt := 1.0 / _sample_rate
+	var cutoff := 0.045 if submerged else 0.085
+
+	for _f in range(frames):
+		_phase += dt
+		var white := _rng.randf_range(-1.0, 1.0)
+		_lp_state += (white - _lp_state) * cutoff
+
+		# Ambient bed: deep cavern resonance / submerged rumble
+		var sample := _lp_state * (0.22 if submerged else 0.09)
+		if submerged:
+			sample += sin(_phase * TAU * (44.0 - depth_norm * 10.0)) * 0.042
+			sample += sin(_phase * TAU * 66.0) * 0.018 * (0.5 + 0.5 * sin(_phase * 0.4))
+		else:
+			sample += sin(_phase * TAU * 56.0) * 0.016
+
+		# Mix active voices
+		var idx := _voices.size() - 1
+		while idx >= 0:
+			var v: Dictionary = _voices[idx]
+			var vt: float = v["t"] + dt
+			v["t"] = vt
+			var dur: float = v["dur"]
+			if vt >= dur:
+				_voices.remove_at(idx)
+				idx -= 1
+				continue
+			if vt >= 0.0:
+				var p := vt / dur
+				var freq: float = v["freq"]
+				var gain: float = v["gain"]
+				match v["type"]:
+					"sonar":
+						# Crisp ping + gentle echoing tail
+						var env := exp(-vt * 2.2)
+						var echo1 := exp(-absf(vt - 0.58) * 5.0) * 0.35 if vt > 0.5 else 0.0
+						var echo2 := exp(-absf(vt - 1.15) * 4.5) * 0.18 if vt > 1.05 else 0.0
+						sample += sin(vt * TAU * (freq * (1.0 - p * 0.06))) * (env + echo1 + echo2) * gain
+					"drip":
+						var env := sin(p * PI) * exp(-p * 5.2)
+						sample += sin(vt * TAU * (freq * (1.0 + p * 0.55))) * env * gain
+					"bubble":
+						var env := sin(p * PI)
+						sample += sin(vt * TAU * (freq * (1.0 + p * 1.15))) * env * gain
+					"splash":
+						var env := (1.0 - p) * (1.0 - p)
+						sample += (white * 0.7 + sin(vt * TAU * (freq * (1.0 - p * 0.45))) * 0.3) * env * gain
+					"click":
+						var env := exp(-p * 8.0)
+						sample += (white * 0.65 + sin(vt * TAU * freq) * 0.35) * env * gain
+					"pop":
+						var env := exp(-p * 7.0)
+						sample += sin(vt * TAU * (freq * (1.0 - p * 0.6))) * env * gain
+					"clink":
+						var env := exp(-p * 7.5)
+						sample += (sin(vt * TAU * freq) + 0.5 * sin(vt * TAU * freq * 1.63)) * env * gain * 0.5
+					"chime":
+						var env := smoothstep(0.0, 0.03, vt) * exp(-vt * 1.65)
+						sample += (sin(vt * TAU * freq) + 0.25 * sin(vt * TAU * freq * 2.0)) * env * gain
+					"step":
+						var env := exp(-p * 9.0)
+						sample += (white * 0.35 + sin(vt * TAU * freq) * 0.65) * env * gain
+					"beep":
+						var env := sin(p * PI)
+						sample += sin(vt * TAU * freq) * env * gain
+					"refill":
+						var env := sin(p * PI)
+						sample += (_lp_state * 1.8 + sin(vt * TAU * (freq + p * 220.0)) * 0.15) * env * gain
+					"moan":
+						var env := sin(p * PI) * sin(p * PI)
+						var pitch_slide := freq * (1.0 - 0.14 * sin(p * PI))
+						sample += (sin(vt * TAU * pitch_slide) * 0.72 + sin(vt * TAU * pitch_slide * 1.5) * 0.28) * env * gain
+			idx -= 1
+
+		sample = clampf(sample, -0.85, 0.85)
+		_playback.push_frame(Vector2(sample, sample))

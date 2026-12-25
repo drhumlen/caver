@@ -1,0 +1,281 @@
+class_name PropMeshes
+extends RefCounted
+## Procedural 3D mesh builders for cave dressing, glowing corals, and diving gear.
+
+
+static func make_stalactite(height: float = 2.4, base_radius: float = 0.34, sides: int = 8, rings: int = 6, seed_val: int = 0) -> ArrayMesh:
+	"""Tapered fluted dripstone pointing along +Y (flip vertically for stalactites)."""
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var ring_verts: Array = []
+	for r in range(rings + 1):
+		var t := float(r) / float(rings)
+		var y := t * height
+		var taper := pow(1.0 - t, 1.32)
+		var ridge := 1.0 + 0.14 * sin(t * PI * 5.0 + float(seed_val) * 0.7)
+		var rad := maxf(base_radius * taper * ridge, 0.015)
+		var row: Array[Vector3] = []
+		var wobble := Vector2(rng.randf_range(-0.04, 0.04), rng.randf_range(-0.04, 0.04)) * t
+		for s in range(sides):
+			var ang := (float(s) / float(sides)) * TAU
+			var flute := 1.0 + 0.12 * sin(ang * 3.0 + float(seed_val))
+			row.append(Vector3(cos(ang) * rad * flute + wobble.x, y, sin(ang) * rad * flute + wobble.y))
+		ring_verts.append(row)
+
+	for r in range(rings):
+		var row0: Array = ring_verts[r]
+		var row1: Array = ring_verts[r + 1]
+		for s in range(sides):
+			var sn := (s + 1) % sides
+			var a: Vector3 = row0[s]
+			var b: Vector3 = row0[sn]
+			var c: Vector3 = row1[sn]
+			var d: Vector3 = row1[s]
+			st.add_vertex(a); st.add_vertex(d); st.add_vertex(c)
+			st.add_vertex(a); st.add_vertex(c); st.add_vertex(b)
+
+	st.generate_normals()
+	return st.commit()
+
+
+static func make_crystal_cluster(count: int = 5, scale_mul: float = 1.0, seed_val: int = 1) -> ArrayMesh:
+	"""Cluster of angled hexagonal faceted crystal spires with flat-shaded crisp facets."""
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	for i in range(count):
+		var main := i == 0
+		var h := (rng.randf_range(2.2, 3.6) if main else rng.randf_range(0.85, 2.35)) * scale_mul
+		var rad := (rng.randf_range(0.28, 0.44) if main else rng.randf_range(0.14, 0.30)) * scale_mul
+		var tilt_x := rng.randf_range(-0.18, 0.18) if main else rng.randf_range(-0.78, 0.78)
+		var tilt_z := rng.randf_range(-0.18, 0.18) if main else rng.randf_range(-0.78, 0.78)
+		var yaw := rng.randf_range(0.0, TAU)
+		var offset := Vector3.ZERO if main else Vector3(cos(yaw), -0.1, sin(yaw)) * rng.randf_range(0.12, 0.45) * scale_mul
+
+		var basis := Basis.from_euler(Vector3(tilt_x, yaw, tilt_z))
+		var xform := Transform3D(basis, offset)
+		var sides := 6
+		var body_h := h * 0.76
+
+		var base_ring: Array[Vector3] = []
+		var shoulder_ring: Array[Vector3] = []
+		for s in range(sides):
+			var ang := (float(s) / float(sides)) * TAU
+			var sx := cos(ang) * rad
+			var sz := sin(ang) * rad
+			base_ring.append(xform * Vector3(sx * 1.08, -0.25 * scale_mul, sz * 1.08))
+			shoulder_ring.append(xform * Vector3(sx * 0.88, body_h, sz * 0.88))
+		var tip := xform * Vector3(0.0, h, 0.0)
+
+		for s in range(sides):
+			var sn := (s + 1) % sides
+			var b0 := base_ring[s]
+			var b1 := base_ring[sn]
+			var sh0 := shoulder_ring[s]
+			var sh1 := shoulder_ring[sn]
+
+			var fn_side := (b1 - b0).cross(sh0 - b0).normalized()
+			st.set_normal(fn_side)
+			st.set_uv(Vector2(float(s) / sides, 0.0)); st.add_vertex(b0)
+			st.set_uv(Vector2(float(s) / sides, 0.75)); st.add_vertex(sh0)
+			st.set_uv(Vector2(float(s + 1) / sides, 0.75)); st.add_vertex(sh1)
+
+			st.set_uv(Vector2(float(s) / sides, 0.0)); st.add_vertex(b0)
+			st.set_uv(Vector2(float(s + 1) / sides, 0.75)); st.add_vertex(sh1)
+			st.set_uv(Vector2(float(s + 1) / sides, 0.0)); st.add_vertex(b1)
+
+			var fn_tip := (sh1 - sh0).cross(tip - sh0).normalized()
+			st.set_normal(fn_tip)
+			st.set_uv(Vector2(0.0, 0.75)); st.add_vertex(sh0)
+			st.set_uv(Vector2(0.5, 1.0)); st.add_vertex(tip)
+			st.set_uv(Vector2(1.0, 0.75)); st.add_vertex(sh1)
+
+	return st.commit()
+
+
+static func make_mushroom_cluster(seed_val: int = 3) -> ArrayMesh:
+	"""Cluster of curved glowing cave mushrooms (stalk + flared cap)."""
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var count := rng.randi_range(3, 5)
+	for i in range(count):
+		var h := rng.randf_range(0.32, 0.85)
+		var cap_r := h * rng.randf_range(0.45, 0.68)
+		var ang_o := rng.randf_range(0.0, TAU)
+		var dist_o := 0.0 if i == 0 else rng.randf_range(0.16, 0.42)
+		var base_p := Vector3(cos(ang_o) * dist_o, -0.05, sin(ang_o) * dist_o)
+		var lean := Vector3(rng.randf_range(-0.18, 0.18), 0.0, rng.randf_range(-0.18, 0.18))
+		var top_p := base_p + Vector3(lean.x, h, lean.z)
+
+		var segs := 8
+		var stalk_r0 := cap_r * 0.16
+		var stalk_r1 := cap_r * 0.11
+		for s in range(segs):
+			var a0 := float(s) / segs * TAU
+			var a1 := float(s + 1) / segs * TAU
+			var d0 := Vector3(cos(a0), 0.0, sin(a0))
+			var d1 := Vector3(cos(a1), 0.0, sin(a1))
+
+			var sb0 := base_p + d0 * stalk_r0
+			var sb1 := base_p + d1 * stalk_r0
+			var st0 := top_p + d0 * stalk_r1
+			var st1 := top_p + d1 * stalk_r1
+			st.add_vertex(sb0); st.add_vertex(st0); st.add_vertex(st1)
+			st.add_vertex(sb0); st.add_vertex(st1); st.add_vertex(sb1)
+
+			var rim0 := top_p + d0 * cap_r + Vector3(0, -cap_r * 0.12, 0)
+			var rim1 := top_p + d1 * cap_r + Vector3(0, -cap_r * 0.12, 0)
+			var mid0 := top_p + d0 * (cap_r * 0.56) + Vector3(0, cap_r * 0.24, 0)
+			var mid1 := top_p + d1 * (cap_r * 0.56) + Vector3(0, cap_r * 0.24, 0)
+			var apex := top_p + Vector3(0, cap_r * 0.40, 0)
+
+			st.add_vertex(rim0); st.add_vertex(mid0); st.add_vertex(mid1)
+			st.add_vertex(rim0); st.add_vertex(mid1); st.add_vertex(rim1)
+			st.add_vertex(mid0); st.add_vertex(apex); st.add_vertex(mid1)
+			st.add_vertex(top_p); st.add_vertex(rim0); st.add_vertex(rim1)
+
+	st.generate_normals()
+	return st.commit()
+
+
+static func make_vine_ribbon(length: float = 11.0, width: float = 0.22, seed_val: int = 5) -> ArrayMesh:
+	"""Hanging organic twisting vine ribbon for the sunlit cenote opening."""
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var segs := 12
+	var twist_freq := rng.randf_range(0.5, 1.3)
+	var sway_x := rng.randf_range(-0.45, 0.45)
+	var sway_z := rng.randf_range(-0.45, 0.45)
+
+	for i in range(segs):
+		var t0 := float(i) / segs
+		var t1 := float(i + 1) / segs
+		var y0 := -t0 * length
+		var y1 := -t1 * length
+		var w0 := width * (1.0 - t0 * 0.48) * (0.7 + 0.6 * absf(sin(t0 * 14.0 + seed_val)))
+		var w1 := width * (1.0 - t1 * 0.48) * (0.7 + 0.6 * absf(sin(t1 * 14.0 + seed_val)))
+		var c0 := Vector3(sin(t0 * 3.0 + seed_val) * sway_x * t0, y0, cos(t0 * 2.5 + seed_val) * sway_z * t0)
+		var c1 := Vector3(sin(t1 * 3.0 + seed_val) * sway_x * t1, y1, cos(t1 * 2.5 + seed_val) * sway_z * t1)
+		var side0 := Vector3(cos(t0 * PI * twist_freq), 0.0, sin(t0 * PI * twist_freq)) * w0
+		var side1 := Vector3(cos(t1 * PI * twist_freq), 0.0, sin(t1 * PI * twist_freq)) * w1
+		st.add_vertex(c0 - side0); st.add_vertex(c0 + side0); st.add_vertex(c1 + side1)
+		st.add_vertex(c0 - side0); st.add_vertex(c1 + side1); st.add_vertex(c1 - side1)
+
+	st.generate_normals()
+	return st.commit()
+
+
+static func _add_branch_tube(st: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: float, sides: int = 6) -> void:
+	var dir := (b - a).normalized()
+	var up := Vector3.UP if absf(dir.dot(Vector3.UP)) < 0.9 else Vector3.RIGHT
+	var side := dir.cross(up).normalized()
+	var fwd := side.cross(dir).normalized()
+	for s in range(sides):
+		var a0 := float(s) / sides * TAU
+		var a1 := float(s + 1) / sides * TAU
+		var d0 := side * cos(a0) + fwd * sin(a0)
+		var d1 := side * cos(a1) + fwd * sin(a1)
+		var p0 := a + d0 * ra
+		var p1 := a + d1 * ra
+		var p2 := b + d1 * rb
+		var p3 := b + d0 * rb
+		st.add_vertex(p0); st.add_vertex(p3); st.add_vertex(p2)
+		st.add_vertex(p0); st.add_vertex(p2); st.add_vertex(p1)
+
+
+static func _recurse_staghorn(st: SurfaceTool, rng: RandomNumberGenerator, pos: Vector3, dir: Vector3, length: float, rad: float, depth: int) -> void:
+	var tip := pos + dir * length
+	var end_r := rad * (0.62 if depth > 0 else 0.28)
+	_add_branch_tube(st, pos, tip, rad, end_r, 5)
+	if depth <= 0:
+		return
+	var kids := 2 if depth == 1 else rng.randi_range(2, 3)
+	for i in range(kids):
+		var yaw := (float(i) / kids) * TAU + rng.randf_range(-0.45, 0.45)
+		var spread := rng.randf_range(0.32, 0.65)
+		var rot := Basis.from_euler(Vector3(cos(yaw) * spread, rng.randf_range(-0.3, 0.3), sin(yaw) * spread))
+		var ndir := (rot * dir + Vector3(0.0, 0.22, 0.0)).normalized()
+		_recurse_staghorn(st, rng, tip - dir * 0.02, ndir, length * rng.randf_range(0.66, 0.84), end_r * 0.96, depth - 1)
+
+
+static func make_staghorn_coral(seed_val: int = 11) -> ArrayMesh:
+	"""Delicate recursive branching glowing underwater staghorn coral."""
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var stems := rng.randi_range(2, 3)
+	for i in range(stems):
+		var ang := (float(i) / stems) * TAU + rng.randf_range(-0.3, 0.3)
+		var start := Vector3(cos(ang) * 0.08, -0.04, sin(ang) * 0.08)
+		var dir := Vector3(cos(ang) * 0.28, 1.0, sin(ang) * 0.28).normalized()
+		_recurse_staghorn(st, rng, start, dir, rng.randf_range(0.45, 0.68), rng.randf_range(0.08, 0.11), 2)
+	st.generate_normals()
+	return st.commit()
+
+
+static func make_tube_coral(seed_val: int = 21) -> ArrayMesh:
+	"""Cluster of flared hollow glowing sponge/tube corals."""
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var count := rng.randi_range(4, 7)
+	for i in range(count):
+		var h := rng.randf_range(0.38, 1.05)
+		var rad := rng.randf_range(0.085, 0.16)
+		var ang_o := rng.randf_range(0.0, TAU)
+		var dist_o := 0.0 if i == 0 else rng.randf_range(0.12, 0.34)
+		var bp := Vector3(cos(ang_o) * dist_o, -0.05, sin(ang_o) * dist_o)
+		var lean := Vector3(rng.randf_range(-0.22, 0.22), 0.0, rng.randf_range(-0.22, 0.22))
+		var mp := bp + Vector3(lean.x * 0.4, h * 0.52, lean.z * 0.4)
+		var tp := bp + Vector3(lean.x, h, lean.z)
+		_add_branch_tube(st, bp, mp, rad * 0.85, rad * 1.15, 7)
+		_add_branch_tube(st, mp, tp, rad * 1.15, rad * 0.92, 7)
+		_add_branch_tube(st, tp, tp + Vector3(0.0, 0.08, 0.0), rad * 0.92, rad * 1.18, 7)
+	st.generate_normals()
+	return st.commit()
+
+
+static func make_fan_coral(seed_val: int = 31) -> ArrayMesh:
+	"""Graceful scalloped sea-fan coral frond."""
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var fronds := 3
+	for f in range(fronds):
+		var yaw := (float(f) - 1.0) * 0.52 + rng.randf_range(-0.15, 0.15)
+		var basis := Basis.from_euler(Vector3(rng.randf_range(-0.18, 0.18), yaw, rng.randf_range(-0.22, 0.22)))
+		var w := rng.randf_range(0.45, 0.72)
+		var h := rng.randf_range(0.85, 1.45)
+		var segs := 6
+		for i in range(segs):
+			var t0 := float(i) / segs
+			var t1 := float(i + 1) / segs
+			var hw0 := w * sin(t0 * PI * 0.82 + 0.18)
+			var hw1 := w * sin(t1 * PI * 0.82 + 0.18)
+			var curve0 := sin(t0 * 2.4 + f) * 0.09
+			var curve1 := sin(t1 * 2.4 + f) * 0.09
+			var p0 := basis * Vector3(-hw0, t0 * h, curve0)
+			var p1 := basis * Vector3(hw0, t0 * h, curve0)
+			var p2 := basis * Vector3(hw1, t1 * h, curve1)
+			var p3 := basis * Vector3(-hw1, t1 * h, curve1)
+			st.add_vertex(p0); st.add_vertex(p3); st.add_vertex(p2)
+			st.add_vertex(p0); st.add_vertex(p2); st.add_vertex(p1)
+	st.generate_normals()
+	return st.commit()

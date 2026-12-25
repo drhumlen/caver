@@ -1,0 +1,250 @@
+extends Node3D
+## Root scene controller for Cenote Obscura.
+## Sets up Forward+ Environment, volumetric fog, cenote sunlight, cave generation,
+## diving player, post-FX underwater overlay, procedural audio, and HUD.
+
+var _world_env: WorldEnvironment
+var _env: Environment
+var _sun: DirectionalLight3D
+var _cave: CaveGenerator
+var _guideline: GuidelineSystem
+var _player: DiverPlayer
+var _audio: DiveAudio
+var _hud: DiveHUD
+var _fx_mat: ShaderMaterial
+
+var _playing: bool = false
+var _paused: bool = false
+var _preview_time: float = 0.0
+var _preview_cam_base: Vector3 = Vector3(0.0, 3.2, 8.8)
+
+
+func _ready() -> void:
+	_setup_environment()
+	_setup_sunlight()
+
+	# Cave system
+	_cave = CaveGenerator.new()
+	_cave.name = "CaveGenerator"
+	add_child(_cave)
+	_cave.build_world(1337)
+	_cave.beacon_activated.connect(_on_beacon_activated)
+
+	# Safety guideline reel
+	_guideline = GuidelineSystem.new()
+	_guideline.name = "GuidelineSystem"
+	add_child(_guideline)
+
+	# Post-FX fullscreen underwater tint / optical distortion / O2 vignette
+	var fx_layer := CanvasLayer.new()
+	fx_layer.layer = 1
+	add_child(fx_layer)
+	_fx_mat = ShaderMaterial.new()
+	_fx_mat.shader = load("res://shaders/underwater_fx.gdshader") as Shader
+	var fx_rect := ColorRect.new()
+	fx_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fx_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fx_rect.material = _fx_mat
+	fx_layer.add_child(fx_rect)
+
+	# Player controller
+	_player = DiverPlayer.new()
+	_player.name = "DiverPlayer"
+	add_child(_player)
+	_player.setup(_cave, _guideline, _fx_mat)
+	_player.state_changed.connect(_on_player_state)
+	_player.splash_occurred.connect(_on_splash)
+	_player.sonar_triggered.connect(_on_sonar)
+	_player.tool_event.connect(_on_tool_event)
+	_player.respawned.connect(_on_respawned)
+
+	# Drop starting anchor piton near the cenote ledge so Ariadne's thread begins at base!
+	_guideline.place_piton(Vector3(-1.4, 1.35, 7.6))
+
+	# Procedural audio engine
+	_audio = DiveAudio.new()
+	_audio.name = "DiveAudio"
+	add_child(_audio)
+
+	# HUD layer (above underwater post-FX so text stays razor sharp!)
+	var hud_layer := CanvasLayer.new()
+	hud_layer.layer = 2
+	add_child(hud_layer)
+	_hud = DiveHUD.new()
+	hud_layer.add_child(_hud)
+	_hud.start_requested.connect(_start_game)
+	_hud.resume_requested.connect(_resume_game)
+	_hud.set_mode(false, false)
+
+
+func _setup_environment() -> void:
+	_world_env = WorldEnvironment.new()
+	_world_env.name = "WorldEnvironment"
+	_env = Environment.new()
+
+	# Haunting twilight-blue tropical sky visible through the open Cenote skylight!
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.025, 0.09, 0.20)
+	sky_mat.sky_horizon_color = Color(0.14, 0.34, 0.46)
+	sky_mat.ground_bottom_color = Color(0.005, 0.015, 0.028)
+	sky_mat.ground_horizon_color = Color(0.02, 0.06, 0.09)
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+
+	_env.background_mode = Environment.BG_SKY
+	_env.sky = sky
+	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_env.ambient_light_color = Color(0.025, 0.06, 0.11)
+	_env.ambient_light_energy = 0.035
+	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+
+	# Film-grade ACES tonemapping + luminous glow for corals, jellyfish, glowworms & headlamp
+	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	_env.tonemap_exposure = 1.02
+	_env.glow_enabled = true
+	_env.glow_intensity = 0.80
+	_env.glow_strength = 0.98
+	_env.glow_bloom = 0.20
+	_env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+
+	# Contact crevice depth via SSAO
+	_env.ssao_enabled = true
+	_env.ssao_radius = 1.6
+	_env.ssao_intensity = 2.4
+	_env.ssao_power = 1.6
+
+	# Velvet-dark volumetric mist — unlit walls fade into eerie hush while your headlamp cuts through!
+	_env.fog_enabled = true
+	_env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	_env.fog_light_color = Color(0.008, 0.028, 0.052)
+	_env.fog_density = 0.028
+
+	_env.volumetric_fog_enabled = true
+	_env.volumetric_fog_density = 0.026
+	_env.volumetric_fog_albedo = Color(0.14, 0.42, 0.56)
+	_env.volumetric_fog_anisotropy = 0.68
+	_env.volumetric_fog_length = 42.0
+
+	_world_env.environment = _env
+	add_child(_world_env)
+
+
+func _setup_sunlight() -> void:
+	_sun = DirectionalLight3D.new()
+	_sun.name = "CenoteSun"
+	_sun.light_color = Color(0.76, 0.84, 0.88)
+	_sun.light_energy = 1.65
+	_sun.shadow_enabled = true
+	_sun.directional_shadow_max_distance = 72.0
+	_sun.rotation_degrees = Vector3(-74.0, -24.0, 0.0)
+	add_child(_sun)
+
+
+func _start_game() -> void:
+	_playing = true
+	_paused = false
+	_player.active = true
+	_player.position = CaveSDF.SPAWN_POS
+	_player.reset_camera_for_play()
+	_hud.set_mode(true, false)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_hud.show_toast("DIVE INTO THE CENOTE  •  ACTIVATE 3 SURVEY BEACONS", Color(0.55, 0.95, 1.0), 4.5)
+
+
+func _resume_game() -> void:
+	_paused = false
+	_player.active = true
+	_hud.set_mode(true, false)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _pause_game() -> void:
+	_paused = true
+	_player.active = false
+	_hud.set_mode(true, true)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ESCAPE and _playing:
+			if _paused:
+				_resume_game()
+			else:
+				_pause_game()
+	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_START and _playing:
+		if _paused:
+			_resume_game()
+		else:
+			_pause_game()
+	if _playing and not _paused and event is InputEventMouseButton and event.pressed:
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _process(delta: float) -> void:
+	if not _playing:
+		# Gentle cinematic 3rd-person orbit framing our diver at the cenote rim!
+		_preview_time += delta
+		_player.camera_rig.rotation = Vector3(-0.24 + sin(_preview_time * 0.22) * 0.04, sin(_preview_time * 0.30) * 0.32, 0.0)
+		_player.spring_arm.spring_length = 3.8
+		return
+
+	# Dynamically shift fog & ambient between serene dry cave air and dark glowing underwater depths
+	var cam_y := _player.camera.global_position.y
+	var sub := cam_y < CaveSDF.WATER_LEVEL
+	var depth_norm := clampf(maxf(CaveSDF.WATER_LEVEL - cam_y, 0.0) / 34.0, 0.0, 1.0)
+	_audio.submerged = sub
+	_audio.depth_norm = depth_norm
+
+	var target_fog_col: Color
+	var target_fog_dens: float
+	var target_vol_dens: float
+	var target_amb: float
+	if sub:
+		var shallow := Color(0.014, 0.085, 0.13)
+		var deep := Color(0.002, 0.010, 0.036)
+		target_fog_col = shallow.lerp(deep, depth_norm)
+		target_fog_dens = lerpf(0.048, 0.068, depth_norm)
+		target_vol_dens = lerpf(0.038, 0.052, depth_norm)
+		target_amb = lerpf(0.055, 0.015, depth_norm)
+	else:
+		# Eerie velvet-dark caverns contrasting softly against the hushed twilight cenote
+		var near_cenote := clampf(1.0 - Vector2(_player.global_position.x, _player.global_position.z).length() / 22.0, 0.0, 1.0)
+		target_fog_col = Color(0.005, 0.012, 0.024).lerp(Color(0.035, 0.09, 0.14), near_cenote)
+		target_fog_dens = lerpf(0.030, 0.016, near_cenote)
+		target_vol_dens = lerpf(0.024, 0.030, near_cenote)
+		target_amb = lerpf(0.022, 0.095, near_cenote)
+
+	var k := clampf(delta * 4.5, 0.0, 1.0)
+	_env.fog_light_color = _env.fog_light_color.lerp(target_fog_col, k)
+	_env.fog_density = lerpf(_env.fog_density, target_fog_dens, k)
+	_env.volumetric_fog_density = lerpf(_env.volumetric_fog_density, target_vol_dens, k)
+	_env.ambient_light_energy = lerpf(_env.ambient_light_energy, target_amb, k)
+
+
+func _on_player_state(info: Dictionary) -> void:
+	_hud.update_state(info)
+
+
+func _on_splash(entering: bool) -> void:
+	_audio.play_splash(entering)
+
+
+func _on_sonar(_origin: Vector3) -> void:
+	_audio.play_sonar()
+
+
+func _on_tool_event(kind: String) -> void:
+	_audio.play_tool(kind)
+
+
+func _on_respawned() -> void:
+	_hud.show_toast("OXYGEN DEPLETED  •  RETURNED TO CENOTE SURFACE", Color(1.0, 0.45, 0.38), 4.0)
+
+
+func _on_beacon_activated(count: int, total: int, beacon_name: String) -> void:
+	if count >= total:
+		_hud.show_toast("ALL %d SURVEY BEACONS ACTIVATED!  EXPEDITION COMPLETE" % total, Color(0.28, 1.0, 0.72), 6.0)
+	else:
+		_hud.show_toast("%s ACTIVATED (%d/%d)" % [beacon_name.to_upper(), count, total], Color(0.32, 0.96, 1.0), 4.2)

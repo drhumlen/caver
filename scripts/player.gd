@@ -1,0 +1,599 @@
+class_name DiverPlayer
+extends CharacterBody3D
+## Third-person cave explorer & cave diver controller with:
+## - Articulated little diver character with forehead headlamp & diegetic tank O2 bar
+## - Smooth SpringArm3D chase camera with wall-collision avoidance
+## - Full PS5 DualSense / standard gamepad support (Right-stick Y INVERTED by default!)
+## - Seamless dry walking <-> 6DOF buoyancy diving, bubbles, marine snow, and silt clouds
+
+signal state_changed(info: Dictionary)
+signal respawned()
+signal splash_occurred(entering_water: bool)
+signal sonar_triggered(origin: Vector3)
+signal tool_event(kind: String)
+
+const WALK_SPEED: float = 4.8
+const SPRINT_SPEED: float = 7.0
+const JUMP_VEL: float = 5.6
+const SWIM_SPEED: float = 5.2
+const SWIM_FAST_SPEED: float = 8.0
+const GRAVITY: float = 13.5
+const MAX_OXYGEN: float = 150.0
+const MOUSE_SENS: float = 0.0024
+const PAD_LOOK_SENS: float = 2.35
+const PAD_DEADZONE: float = 0.14
+
+var active: bool = false
+var is_submerged: bool = false
+var oxygen: float = MAX_OXYGEN
+var glowsticks_left: int = 30
+var max_depth_reached: float = 0.0
+var beam_mode: int = 1 # 0=Off, 1=Spot, 2=Flood
+var active_glow_color_idx: int = 0
+var invert_controller_y: bool = true
+
+var glow_colors: Array[Color] = [
+	Color(0.14, 1.0, 0.80), # Cyan
+	Color(1.0, 0.62, 0.16), # Amber
+	Color(1.0, 0.30, 0.72), # Rose
+]
+var glow_color_names: Array[String] = ["CYAN", "AMBER", "ROSE"]
+
+var diver: DiverModel
+var camera_rig: Node3D
+var spring_arm: SpringArm3D
+var camera: Camera3D
+
+var _cave: CaveGenerator
+var _guideline: GuidelineSystem
+var _bubbles: GPUParticles3D
+var _silt: GPUParticles3D
+var _marine_snow: GPUParticles3D
+var _fx_mat: ShaderMaterial
+
+var _pitch: float = -0.24
+var _yaw: float = 0.0
+var _smooth_pitch: float = -0.24
+var _smooth_yaw: float = 0.0
+var _spawn_pos: Vector3 = CaveSDF.SPAWN_POS
+var _glow_cooldown: float = 0.0
+var _glow_regen_timer: float = 0.0
+var _splash_flash: float = 0.0
+var _blackout: float = 0.0
+var _sonar_active: bool = false
+var _sonar_radius: float = -10.0
+var _sonar_origin: Vector3 = Vector3.ZERO
+var _sonar_cooldown: float = 0.0
+var _sonar_hint_timer: float = 0.0
+var _bubble_timer: float = 0.0
+var _step_timer: float = 0.0
+var _o2_low_beep_timer: float = 0.0
+var _refill_sfx_done: bool = true
+var _cur_submerged: float = 0.0
+
+
+func setup(cave: CaveGenerator, guideline: GuidelineSystem, fx_material: ShaderMaterial) -> void:
+	_cave = cave
+	_guideline = guideline
+	_fx_mat = fx_material
+
+	position = _spawn_pos
+	_yaw = 0.0
+	_pitch = -0.24
+
+	# Physics capsule matching our compact diver character
+	var col := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.38
+	cap.height = 1.48
+	col.shape = cap
+	add_child(col)
+
+	# Visual 3rd-person diver model (rotates smoothly toward movement/aim)
+	diver = DiverModel.new()
+	diver.name = "DiverModel"
+	diver.position = Vector3(0.0, -0.08, 0.0)
+	add_child(diver)
+
+	# Decoupled 3rd-person camera rig orbiting around diver's shoulder/head
+	camera_rig = Node3D.new()
+	camera_rig.name = "CameraRig"
+	camera_rig.position = Vector3(0.0, 0.42, 0.0)
+	add_child(camera_rig)
+
+	spring_arm = SpringArm3D.new()
+	spring_arm.spring_length = 3.55
+	spring_arm.margin = 0.25
+	var sp := SphereShape3D.new()
+	sp.radius = 0.24
+	spring_arm.shape = sp
+	# Subtle over-the-right-shoulder framing so headlamp cuts cleanly straight ahead
+	spring_arm.position = Vector3(0.42, 0.14, 0.0)
+	# Exclude player's own collider
+	spring_arm.add_excluded_object(get_rid())
+	camera_rig.add_child(spring_arm)
+
+	camera = Camera3D.new()
+	camera.fov = 72.0
+	camera.near = 0.08
+	camera.far = 160.0
+	camera.current = true
+	spring_arm.add_child(camera)
+
+	_setup_particles()
+	diver.set_beam_mode(beam_mode, false)
+	_apply_rig_rotation()
+
+
+func reset_camera_for_play() -> void:
+	_yaw = 0.0
+	_pitch = -0.22
+	_smooth_yaw = 0.0
+	_smooth_pitch = -0.22
+	camera_rig.position = Vector3(0.0, 0.42, 0.0)
+	spring_arm.spring_length = 3.55
+	_apply_rig_rotation()
+
+
+func _setup_particles() -> void:
+	# 1. Scuba exhale bubbles anchored right at the diver's regulator mouthpiece!
+	_bubbles = GPUParticles3D.new()
+	_bubbles.emitting = false
+	_bubbles.amount = 64
+	_bubbles.lifetime = 3.0
+	_bubbles.local_coords = false
+	var bp := ParticleProcessMaterial.new()
+	bp.direction = Vector3(0.0, 1.0, 0.0)
+	bp.spread = 26.0
+	bp.initial_velocity_min = 0.4
+	bp.initial_velocity_max = 1.05
+	bp.gravity = Vector3(0.0, 1.25, 0.0)
+	bp.scale_min = 0.035
+	bp.scale_max = 0.10
+	_bubbles.process_material = bp
+	var bq := SphereMesh.new()
+	bq.radius = 0.055
+	bq.height = 0.11
+	bq.radial_segments = 6
+	bq.rings = 4
+	var bm := StandardMaterial3D.new()
+	bm.albedo_color = Color(0.76, 0.96, 1.0, 0.65)
+	bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bm.emission_enabled = true
+	bm.emission = Color(0.45, 0.88, 1.0)
+	bm.emission_energy_multiplier = 0.85
+	bm.roughness = 0.04
+	bq.material = bm
+	_bubbles.draw_pass_1 = bq
+	diver.bubble_anchor.add_child(_bubbles)
+
+	# 2. Silt plume kicked up near submerged rock floors
+	_silt = GPUParticles3D.new()
+	_silt.emitting = false
+	_silt.amount = 72
+	_silt.lifetime = 3.4
+	_silt.local_coords = false
+	var sp := ParticleProcessMaterial.new()
+	sp.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	sp.emission_sphere_radius = 0.55
+	sp.direction = Vector3(0.0, 0.35, 0.0)
+	sp.spread = 75.0
+	sp.initial_velocity_min = 0.15
+	sp.initial_velocity_max = 0.52
+	sp.gravity = Vector3(0.0, -0.09, 0.0)
+	sp.scale_min = 0.16
+	sp.scale_max = 0.42
+	_silt.process_material = sp
+	var sq := QuadMesh.new()
+	sq.size = Vector2(0.5, 0.5)
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	sm.albedo_color = Color(0.42, 0.48, 0.50, 0.22)
+	sq.material = sm
+	_silt.draw_pass_1 = sq
+	add_child(_silt)
+	_silt.position = Vector3(0.0, -0.62, 0.0)
+
+	# 3. Drifting serene marine snow / shimmering cave motes surrounding the diver
+	#    (makes the headlamp volumetric beam look alive everywhere in the cave!)
+	_marine_snow = GPUParticles3D.new()
+	_marine_snow.emitting = true
+	_marine_snow.amount = 220
+	_marine_snow.lifetime = 6.5
+	_marine_snow.local_coords = false
+	var mp := ParticleProcessMaterial.new()
+	mp.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	mp.emission_box_extents = Vector3(7.5, 5.5, 7.5)
+	mp.direction = Vector3(0.15, 0.12, -0.08)
+	mp.spread = 180.0
+	mp.initial_velocity_min = 0.05
+	mp.initial_velocity_max = 0.18
+	mp.gravity = Vector3(0.0, -0.015, 0.0)
+	mp.scale_min = 0.025
+	mp.scale_max = 0.068
+	_marine_snow.process_material = mp
+	var mq := QuadMesh.new()
+	mq.size = Vector2(0.075, 0.075)
+	var mm := StandardMaterial3D.new()
+	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mm.albedo_color = Color(0.64, 0.92, 1.0, 0.48)
+	mq.material = mm
+	_marine_snow.draw_pass_1 = mq
+	add_child(_marine_snow)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not active:
+		return
+
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_yaw -= event.relative.x * MOUSE_SENS
+		_pitch = clampf(_pitch - event.relative.y * MOUSE_SENS, -1.28, 1.18)
+		_apply_rig_rotation()
+
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_I:
+			invert_controller_y = not invert_controller_y
+			tool_event.emit("light")
+
+	if event.is_action_pressed("toggle_light"):
+		_toggle_light()
+	elif event.is_action_pressed("cycle_beam"):
+		_cycle_beam()
+	elif event.is_action_pressed("throw_glowstick"):
+		_throw_glowstick()
+	elif event.is_action_pressed("place_line"):
+		_place_piton()
+	elif event.is_action_pressed("remove_line"):
+		_undo_piton()
+	elif event.is_action_pressed("sonar_ping"):
+		_trigger_sonar()
+	elif event.is_action_pressed("interact"):
+		_try_interact()
+
+	# Scroll wheel cycles glowstick color
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_cycle_glow_color(1)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_cycle_glow_color(-1)
+
+	# === PS5 DualSense / Standard Gamepad Buttons ===
+	if event is InputEventJoypadButton and event.pressed:
+		match event.button_index:
+			JOY_BUTTON_Y: # Triangle: toggle headlamp
+				_toggle_light()
+			JOY_BUTTON_DPAD_RIGHT: # Cycle Spot / Flood / Off
+				_cycle_beam()
+			JOY_BUTTON_DPAD_UP: # Throw glowstick
+				_throw_glowstick()
+			JOY_BUTTON_DPAD_LEFT: # Cycle glowstick color
+				_cycle_glow_color(1)
+			JOY_BUTTON_DPAD_DOWN: # Place safety piton
+				_place_piton()
+			JOY_BUTTON_RIGHT_STICK: # R3: Sonar Ping
+				_trigger_sonar()
+			JOY_BUTTON_X: # Square: Activate Beacon
+				_try_interact()
+
+
+func _toggle_light() -> void:
+	beam_mode = 0 if beam_mode > 0 else 1
+	diver.set_beam_mode(beam_mode, is_submerged)
+	tool_event.emit("light")
+
+
+func _cycle_beam() -> void:
+	beam_mode = (beam_mode + 1) % 3
+	diver.set_beam_mode(beam_mode, is_submerged)
+	tool_event.emit("light")
+
+
+func _cycle_glow_color(dir: int) -> void:
+	active_glow_color_idx = (active_glow_color_idx + dir + glow_colors.size()) % glow_colors.size()
+
+
+func _place_piton() -> void:
+	if not _guideline:
+		return
+	var forward := -camera.global_transform.basis.z
+	var hit := _cave.sdf.ray_to_surface(diver.global_position, forward, 3.8, 0.2)
+	var piton_pos: Vector3 = hit["pos"] + hit["normal"] * 0.14 if hit["hit"] else (global_position - Vector3(0.0, 0.45, 0.0))
+	_guideline.place_piton(piton_pos)
+	tool_event.emit("piton")
+
+
+func _undo_piton() -> void:
+	if _guideline:
+		_guideline.remove_last()
+		tool_event.emit("piton")
+
+
+func _try_interact() -> void:
+	var bname := _cave.try_activate_beacon(global_position)
+	if bname != "":
+		tool_event.emit("beacon")
+
+
+func _apply_rig_rotation() -> void:
+	camera_rig.rotation = Vector3(_smooth_pitch, _smooth_yaw, 0.0)
+
+
+func _stick_vec(axis_x: int, axis_y: int) -> Vector2:
+	var raw := Vector2(Input.get_joy_axis(0, axis_x), Input.get_joy_axis(0, axis_y))
+	var len := raw.length()
+	if len < PAD_DEADZONE:
+		return Vector2.ZERO
+	var scaled := (len - PAD_DEADZONE) / (1.0 - PAD_DEADZONE)
+	return raw.normalized() * clampf(scaled, 0.0, 1.0)
+
+
+func _throw_glowstick() -> void:
+	if _glow_cooldown > 0.0:
+		return
+	if glowsticks_left <= 0:
+		glowsticks_left = 1 # Never leave the diver stranded without markers!
+	_glow_cooldown = 0.28
+	glowsticks_left = maxi(0, glowsticks_left - 1)
+	var dir := -camera.global_transform.basis.z
+	dir.y = clampf(dir.y, -0.7, 0.65)
+	dir = dir.normalized()
+
+	# Ray-check against cave SDF so glowsticks NEVER spawn clipped inside rock walls
+	var origin := diver.global_position + Vector3(0.0, 0.34, 0.0)
+	var hit := _cave.sdf.ray_to_surface(origin, dir, 0.95, 0.12)
+	var spawn_dist := clampf(hit["dist"] - 0.22, 0.18, 0.72) if hit["hit"] else 0.72
+	var spawn_p := origin + dir * spawn_dist
+
+	# Toss gently in both dry cave air and underwater!
+	var throw_speed := 3.4 if is_submerged else 4.6
+	var lift := Vector3.UP * (0.55 if is_submerged else 1.25)
+	var gs := Glowstick.create(spawn_p, dir * throw_speed + lift + velocity * 0.25, glow_colors[active_glow_color_idx])
+	get_parent().add_child(gs)
+	tool_event.emit("glowstick")
+
+
+func _trigger_sonar() -> void:
+	if _sonar_cooldown > 0.0:
+		return
+	_sonar_active = true
+	_sonar_radius = 0.2
+	_sonar_origin = global_position
+	_sonar_cooldown = 2.6
+	_sonar_hint_timer = 4.5
+	sonar_triggered.emit(_sonar_origin)
+
+
+func _physics_process(delta: float) -> void:
+	if not active:
+		# Keep subtle breathing idle animation on title screen
+		diver.update_animation(delta, false, 0.0, false, -0.1, true, 0.0)
+		return
+
+	if _glow_cooldown > 0.0:
+		_glow_cooldown = maxf(0.0, _glow_cooldown - delta)
+	# Slow passive glowstick refill so explorers can always mark dark tunnels
+	if glowsticks_left < 30:
+		_glow_regen_timer += delta
+		if _glow_regen_timer >= (2.5 if not is_submerged else 9.0):
+			_glow_regen_timer = 0.0
+			glowsticks_left += 1
+
+	# === PS5 Right Stick Look (with INVERTED Y AXIS!) ===
+	var r_stick := _stick_vec(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
+	if r_stick.length_squared() > 0.0:
+		_yaw -= r_stick.x * PAD_LOOK_SENS * delta
+		# Pushing stick UP (r_stick.y < 0) looks DOWN when inverted, UP when normal
+		var y_sign := 1.0 if invert_controller_y else -1.0
+		_pitch = clampf(_pitch + r_stick.y * y_sign * PAD_LOOK_SENS * 0.85 * delta, -1.28, 1.18)
+
+	# Silky camera rig damping for smooth motion
+	_smooth_yaw = lerp_angle(_smooth_yaw, _yaw, clampf(delta * 16.0, 0.0, 1.0))
+	_smooth_pitch = lerpf(_smooth_pitch, _pitch, clampf(delta * 16.0, 0.0, 1.0))
+	_apply_rig_rotation()
+
+	# Combine Keyboard + PS5 Left Stick movement smoothly
+	var kb_vec := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var pad_vec := _stick_vec(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y)
+	var in_vec := kb_vec + pad_vec
+	if in_vec.length_squared() > 1.0:
+		in_vec = in_vec.normalized()
+
+	var l2 := Input.get_joy_axis(0, JOY_AXIS_TRIGGER_LEFT)
+	var r2 := Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT)
+	var pad_up := Input.is_joy_button_pressed(0, JOY_BUTTON_A) or Input.is_joy_button_pressed(0, JOY_BUTTON_LEFT_SHOULDER) or r2 > 0.25
+	var pad_down := Input.is_joy_button_pressed(0, JOY_BUTTON_B) or Input.is_joy_button_pressed(0, JOY_BUTTON_RIGHT_SHOULDER) or l2 > 0.25
+	var want_up := Input.is_action_pressed("move_up") or pad_up
+	var want_down := Input.is_action_pressed("move_down") or pad_down
+	var sprinting := Input.is_action_pressed("sprint") or Input.is_joy_button_pressed(0, JOY_BUTTON_LEFT_STICK)
+
+	# Determine submerged state from diver head height (and separate camera post-FX check!)
+	var diver_head_y := global_position.y + 0.36
+	var now_submerged := diver_head_y < CaveSDF.WATER_LEVEL
+	if now_submerged != is_submerged:
+		is_submerged = now_submerged
+		_splash_flash = 0.85
+		diver.set_beam_mode(beam_mode, is_submerged)
+		splash_occurred.emit(is_submerged)
+
+	var cam_basis := camera.global_transform.basis
+
+	if is_submerged:
+		# Smooth 6DOF underwater cave-diving movement aligned with camera look direction
+		var desired := cam_basis.x * in_vec.x + cam_basis.z * in_vec.y
+		if want_up:
+			var up_amt := maxf(r2, 1.0 if (Input.is_action_pressed("move_up") or Input.is_joy_button_pressed(0, JOY_BUTTON_A) or Input.is_joy_button_pressed(0, JOY_BUTTON_LEFT_SHOULDER)) else 0.0)
+			desired += Vector3.UP * (0.88 * up_amt)
+		if want_down:
+			var dn_amt := maxf(l2, 1.0 if (Input.is_action_pressed("move_down") or Input.is_joy_button_pressed(0, JOY_BUTTON_B) or Input.is_joy_button_pressed(0, JOY_BUTTON_RIGHT_SHOULDER)) else 0.0)
+			desired -= Vector3.UP * (0.88 * dn_amt)
+		if desired.length_squared() > 1.0:
+			desired = desired.normalized()
+
+		var speed := SWIM_FAST_SPEED if sprinting else SWIM_SPEED
+		var accel := 4.4 if desired.length_squared() > 0.01 else 2.6
+		velocity = velocity.lerp(desired * speed, clampf(delta * accel, 0.0, 1.0))
+
+		# Smoothly orient our little diver toward camera aim yaw so headlamp illuminates ahead!
+		diver.rotation.y = lerp_angle(diver.rotation.y, _smooth_yaw, clampf(delta * 8.5, 0.0, 1.0))
+
+		camera.fov = lerpf(camera.fov, 76.0 if sprinting else 70.0, delta * 4.0)
+		spring_arm.spring_length = lerpf(spring_arm.spring_length, 3.85 if sprinting else 3.45, delta * 3.0)
+
+		var drain := 1.48 if sprinting else 1.0
+		oxygen = maxf(0.0, oxygen - drain * delta)
+		_refill_sfx_done = false
+
+		# Periodic scuba exhale bubble bursts
+		_bubble_timer -= delta
+		if _bubble_timer <= 0.0:
+			_bubbles.emitting = true
+			_bubble_timer = randf_range(1.8, 3.2)
+		elif _bubble_timer < 1.3:
+			_bubbles.emitting = false
+
+		# Silt kick-up when swimming low over cave floor
+		var floor_dist := 99.0
+		var hit_d := _cave.sdf.ray_to_surface(global_position, Vector3.DOWN, 3.2, 0.3)
+		if hit_d["hit"]:
+			floor_dist = hit_d["dist"]
+		_silt.emitting = floor_dist < 2.2 and velocity.length() > 1.1
+	else:
+		# Dry cavern exploration / walking on ledges
+		var fwd := -cam_basis.z
+		var right := cam_basis.x
+		var move_dir := right * in_vec.x - fwd * in_vec.y
+		move_dir.y = 0.0
+		if move_dir.length_squared() > 0.001:
+			move_dir = move_dir.normalized()
+
+		var speed := SPRINT_SPEED if sprinting else WALK_SPEED
+		if is_on_floor():
+			velocity.x = lerpf(velocity.x, move_dir.x * speed, delta * 12.0)
+			velocity.z = lerpf(velocity.z, move_dir.z * speed, delta * 12.0)
+			if want_up:
+				velocity.y = JUMP_VEL
+			if move_dir.length() > 0.2:
+				_step_timer -= delta
+				if _step_timer <= 0.0:
+					_step_timer = 0.34 if sprinting else 0.46
+					tool_event.emit("step")
+		else:
+			velocity.x = lerpf(velocity.x, move_dir.x * speed, delta * 3.5)
+			velocity.z = lerpf(velocity.z, move_dir.z * speed, delta * 3.5)
+
+		# Smooth exit climb out of water when holding Ascend near waterline
+		if global_position.y < CaveSDF.WATER_LEVEL + 0.45 and want_up:
+			velocity.y = maxf(velocity.y, 4.2)
+		else:
+			velocity.y -= GRAVITY * delta
+
+		# Rotate diver gently toward camera look so headlamp always follows your gaze
+		diver.rotation.y = lerp_angle(diver.rotation.y, _smooth_yaw, clampf(delta * 10.5, 0.0, 1.0))
+
+		camera.fov = lerpf(camera.fov, 76.0 if sprinting and move_dir.length() > 0.2 else 72.0, delta * 5.0)
+		spring_arm.spring_length = lerpf(spring_arm.spring_length, 3.55, delta * 3.0)
+		_bubbles.emitting = false
+		_silt.emitting = false
+
+		if oxygen < MAX_OXYGEN:
+			oxygen = minf(MAX_OXYGEN, oxygen + 38.0 * delta)
+			if not _refill_sfx_done:
+				_refill_sfx_done = true
+				tool_event.emit("refill")
+
+	move_and_slide()
+
+	# Animate articulated diver character + diegetic O2 tank bar!
+	var o2_pct := oxygen / MAX_OXYGEN
+	diver.update_oxygen_visual(o2_pct)
+	diver.update_animation(delta, is_submerged, velocity.length(), sprinting, _smooth_pitch, is_on_floor(), in_vec.x)
+
+	# Slightly keep marine snow density soft in dry air & lush underwater
+	var snow_mat := (_marine_snow.draw_pass_1.material as StandardMaterial3D)
+	snow_mat.albedo_color = Color(0.58, 0.90, 1.0, 0.56) if is_submerged else Color(0.84, 0.94, 1.0, 0.28)
+
+	# Handle O2 blackout & safe cenote respawn
+	if oxygen <= 0.0:
+		_blackout = minf(1.0, _blackout + delta * 1.1)
+		if _blackout >= 1.0:
+			global_position = _spawn_pos
+			velocity = Vector3.ZERO
+			oxygen = MAX_OXYGEN
+			is_submerged = false
+			_blackout = 0.0
+			reset_camera_for_play()
+			respawned.emit()
+	else:
+		_blackout = maxf(0.0, _blackout - delta * 1.6)
+
+	var low_o2 := clampf((0.28 - o2_pct) / 0.28, 0.0, 1.0) if is_submerged else 0.0
+	if low_o2 > 0.25:
+		_o2_low_beep_timer -= delta
+		if _o2_low_beep_timer <= 0.0:
+			_o2_low_beep_timer = lerpf(1.3, 0.45, low_o2)
+			tool_event.emit("low_o2")
+
+	# Sonar expanding ring shader uniforms
+	if _sonar_cooldown > 0.0:
+		_sonar_cooldown = maxf(0.0, _sonar_cooldown - delta)
+	if _sonar_hint_timer > 0.0:
+		_sonar_hint_timer = maxf(0.0, _sonar_hint_timer - delta)
+	if _sonar_active:
+		_sonar_radius += delta * 32.0
+		var str_val := clampf(1.0 - _sonar_radius / 58.0, 0.0, 1.0)
+		_cave.set_sonar(_sonar_origin, _sonar_radius, str_val)
+		if _sonar_radius >= 58.0:
+			_sonar_active = false
+			_cave.set_sonar(_sonar_origin, -10.0, 0.0)
+
+	# Fullscreen underwater post-FX reacts to ACTUAL camera position!
+	var cam_sub := camera.global_position.y < CaveSDF.WATER_LEVEL
+	_splash_flash = maxf(0.0, _splash_flash - delta * 2.4)
+	var depth := maxf(CaveSDF.WATER_LEVEL - global_position.y, 0.0)
+	var elevation := global_position.y - CaveSDF.WATER_LEVEL
+	if depth > max_depth_reached:
+		max_depth_reached = depth
+	if _fx_mat:
+		_cur_submerged = lerpf(_cur_submerged, 1.0 if cam_sub else 0.0, clampf(delta * 14.0, 0.0, 1.0))
+		_fx_mat.set_shader_parameter("submerged", _cur_submerged)
+		_fx_mat.set_shader_parameter("depth_norm", clampf(depth / 34.0, 0.0, 1.0))
+		_fx_mat.set_shader_parameter("low_o2", low_o2)
+		_fx_mat.set_shader_parameter("splash_flash", _splash_flash)
+		_fx_mat.set_shader_parameter("blackout", _blackout)
+
+	var zone := _cave.sdf.get_zone_name(global_position)
+	var nearest := _cave.get_nearest_unactivated_beacon(global_position)
+	var can_interact := false
+	var interact_label := ""
+	if not nearest.is_empty() and nearest["dist"] < 3.8:
+		can_interact = true
+		interact_label = "ACTIVATE %s [E / □]" % nearest["name"].to_upper()
+
+	state_changed.emit({
+		"oxygen_pct": o2_pct,
+		"depth": depth,
+		"elevation": elevation,
+		"max_depth": max_depth_reached,
+		"submerged": is_submerged,
+		"zone": zone,
+		"heading_deg": fposmod(rad_to_deg(-_yaw), 360.0),
+		"glowsticks": glowsticks_left,
+		"glow_color_name": glow_color_names[active_glow_color_idx],
+		"glow_color": glow_colors[active_glow_color_idx],
+		"beam_mode": beam_mode,
+		"pitons": _guideline.get_count() if _guideline else 0,
+		"sonar_ready": _sonar_cooldown <= 0.0,
+		"sonar_hint": _sonar_hint_timer > 0.0,
+		"nearest_beacon": nearest,
+		"can_interact": can_interact,
+		"interact_label": interact_label,
+		"beacons_done": _cave.activated_beacons,
+		"beacons_total": _cave.beacon_nodes.size(),
+		"invert_y": invert_controller_y,
+	})
