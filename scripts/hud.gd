@@ -440,24 +440,31 @@ func _draw_dive_hud() -> void:
 	var is_sub: bool = _state["submerged"]
 	var ox_col := DiverModel.oxygen_color(ox_pct)
 
+	var lvl: int = _state.get("lamp_level", 3)
+	var bat: float = clampf(_state.get("headlamp_energy", 1.0), 0.0, 1.0)
+	var lamp_on_st: bool = _state.get("lamp_on", true) and bat > 0.0
+	var lvl_tags := ["OFF", "L1 RED", "L2 DIM", "L3 MED", "L4 HIGH", "L5 FLOOD"]
+	var drain_marks := ["", "·", "·", "›", "››", "›››"]
+	var lamp_col := (Color(1.0, 0.28, 0.22) if lvl == 1 else (C_AMBER if bat < 0.25 else C_CYAN)) if lamp_on_st else (C_CORAL if bat <= 0.0 else C_MUTED)
+
 	if is_sub:
 		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.011)
 		if ox_pct <= 0.18:
 			ox_col = ox_col.lerp(Color(1.0, 0.6, 0.6), pulse * 0.55)
 		var bar_w := clampf(s.x * 0.27, 260.0, 340.0)
 		var bx := cx - bar_w * 0.5
-		var by := s.y - pad - 10.0
+		var by := s.y - pad - 28.0
 
 		var silt_amt: float = _state.get("silt_level", 0.0)
 		var left_lbl := "SURFACE NOW" if ox_pct <= 0.16 else ("LOW OXYGEN" if ox_pct <= 0.32 else ("SILT-OUT" if silt_amt > 0.38 else ("TIGHT SQUEEZE" if _state.get("in_squeeze", false) else "O2  ·  %.1f BAR" % press_bar)))
 		var left_col := ox_col if (ox_pct <= 0.32 or _state.get("in_squeeze", false)) else (C_AMBER if silt_amt > 0.38 else C_MUTED)
-		_t(Vector2(bx, by - 10.0), left_lbl, 10, left_col)
+		_t(Vector2(bx, by - 9.0), left_lbl, 10, left_col)
 
 		var mins := int(floor(ox_sec / 60.0))
 		var secs := int(floor(fmod(ox_sec, 60.0)))
 		var right_lbl := "%d:%02d  ·  %d%%" % [mins, secs, int(round(ox_pct * 100.0))]
 		var rw := _w(right_lbl, 11)
-		_t(Vector2(bx + bar_w - rw, by - 10.0), right_lbl, 11, ox_col)
+		_t(Vector2(bx + bar_w - rw, by - 9.0), right_lbl, 11, ox_col)
 
 		# Flat 24-segment diving pressure bar (no bubble chrome!)
 		var segs := 24
@@ -467,9 +474,21 @@ func _draw_dive_hud() -> void:
 			var filled := float(i) / float(segs) < ox_pct
 			var sc := ox_col if filled else Color(1.0, 1.0, 1.0, 0.11)
 			_hud_layer.draw_rect(Rect2(bx + float(i) * (sw + gap), by, sw, 5.0), sc)
+
+		# Headlamp Energy bar directly below O2 so burn rate is immediately visible!
+		var ey := by + 13.0
+		var e_bar_col := lamp_col
+		if lamp_on_st and bat <= 0.18:
+			e_bar_col = e_bar_col.lerp(Color(1.0, 0.6, 0.6), pulse * 0.55)
+		_hud_layer.draw_rect(Rect2(bx, ey, bar_w, 4.0), Color(1.0, 1.0, 1.0, 0.11))
+		_hud_layer.draw_rect(Rect2(bx, ey, bar_w * bat, 4.0), e_bar_col)
+		var e_left := ("PWR  ·  %s  %s" % [lvl_tags[lvl], drain_marks[lvl]]) if lamp_on_st else ("PWR  ·  NO POWER" if bat <= 0.0 else "PWR  ·  OFF")
+		var e_right := "%d%%" % int(round(bat * 100.0))
+		_t(Vector2(bx, ey + 14.0), e_left, 9, Color(e_bar_col.r, e_bar_col.g, e_bar_col.b, 0.85))
+		_t(Vector2(bx + bar_w - _w(e_right, 9), ey + 14.0), e_right, 9, Color(e_bar_col.r, e_bar_col.g, e_bar_col.b, 0.90))
 	else:
 		var bx := pad
-		var by := s.y - pad - 10.0
+		var by := s.y - pad - 28.0
 		var bw := 136.0
 		var lbl := "REFILLING O2" if ox_pct < 0.99 else "O2"
 		_t(Vector2(bx, by - 9.0), lbl, 10, C_IVORY if ox_pct < 0.99 else C_MUTED)
@@ -478,6 +497,15 @@ func _draw_dive_hud() -> void:
 		_hud_layer.draw_rect(Rect2(bx, by, bw, 3.0), Color(1.0, 1.0, 1.0, 0.12))
 		_hud_layer.draw_rect(Rect2(bx, by, bw * ox_pct, 3.0), ox_col)
 
+		# Dry headlamp battery / charging bar directly below O2!
+		var ey := by + 18.0
+		var p_lbl := "RECHARGING" if bat < 0.99 else ("PWR · %s" % lvl_tags[lvl] if lamp_on_st else "PWR · OFF")
+		_t(Vector2(bx, ey - 8.0), p_lbl, 9, C_IVORY if bat < 0.99 else Color(lamp_col.r, lamp_col.g, lamp_col.b, 0.82))
+		var b_pct_lbl := "%d%%" % int(round(bat * 100.0))
+		_t(Vector2(bx + bw - _w(b_pct_lbl, 9), ey - 8.0), b_pct_lbl, 9, lamp_col)
+		_hud_layer.draw_rect(Rect2(bx, ey, bw, 3.0), Color(1.0, 1.0, 1.0, 0.12))
+		_hud_layer.draw_rect(Rect2(bx, ey, bw * bat, 3.0), lamp_col)
+
 	# 5. Bottom-Center: modern minimalist 4-slot glowstick hotbar (Minecraft-inspired, dive-HUD styled!)
 	var g_idx: int = int(_state.get("glow_color_idx", 1))
 	var g_counts_raw = _state.get("glow_counts", [3, 8, 14, 28])
@@ -485,7 +513,7 @@ func _draw_dive_hud() -> void:
 	var slot_gap := 7.0
 	var total_hb_w := slot_sz * 4.0 + slot_gap * 3.0
 	var hb_x := cx - total_hb_w * 0.5
-	var hb_y := (s.y - pad - 42.0 - slot_sz) if is_sub else (s.y - pad - slot_sz)
+	var hb_y := (s.y - pad - 58.0 - slot_sz) if is_sub else (s.y - pad - slot_sz)
 	var active_name: String = _state.get("glow_color_name", "CYAN")
 	var active_col: Color = _state.get("glow_color", C_CYAN)
 	var name_txt := "%s  ·  L1 / R1" % active_name
@@ -537,12 +565,7 @@ func _draw_dive_hud() -> void:
 		_t(Vector2(rx + slot_sz - cw - 4.0, hb_y + slot_sz - 4.0), cnt_s, 10, Color(0.9, 0.36, 0.34, 0.55) if empty else (C_IVORY if sel else Color(C_IVORY.r, C_IVORY.g, C_IVORY.b, 0.74)))
 
 	# 6. Bottom-Right: tiny, delicate right-aligned action legend + headlamp battery meter
-	var lvl: int = _state.get("lamp_level", 3)
-	var bat: float = clampf(_state.get("headlamp_energy", 1.0), 0.0, 1.0)
-	var lamp_on_st: bool = _state.get("lamp_on", true) and bat > 0.0
-	var lvl_tags := ["OFF", "L1 RED", "L2 DIM", "L3 MED", "L4 HIGH", "L5 FLOOD"]
 	var lamp_lbl := ("%s · %d%%" % [lvl_tags[lvl], int(round(bat * 100.0))]) if lamp_on_st else ("NO POWER" if bat <= 0.0 else "OFF · %d%%" % int(round(bat * 100.0)))
-	var lamp_col := (Color(1.0, 0.28, 0.22) if lvl == 1 else (C_AMBER if bat < 0.25 else C_CYAN)) if lamp_on_st else (C_CORAL if bat <= 0.0 else C_MUTED)
 	var cam_val := "1ST PERSON" if _state.get("is_fp", false) else ("%.1fM" % _state.get("cam_dist", 3.85))
 	var micro_rows := [
 		{"col": active_col, "val": "DROP FLARE", "key": "G · □"},
