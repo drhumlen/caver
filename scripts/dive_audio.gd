@@ -23,13 +23,16 @@ var in_squeeze: bool = false
 # Smooth audio parameters to avoid clicks/jumps while descending
 var _smooth_depth: float = 0.0
 var _smooth_sub: float = 0.0
+var _smooth_o2_panic: float = 0.0
 var _drone_phase: float = 0.0
 var _sub_phase: float = 0.0
 var _fifth_phase: float = 0.0
+var _tension_phase: float = 0.0
 var _choir_phase_a: float = 0.0
 var _choir_phase_b: float = 0.0
 var _choir_phase_c: float = 0.0
 var _hum_lp: float = 0.0
+var _drone_lp: float = 0.0
 
 # 4-bar minor Dorian chord roots (ratios) & melodic arpeggio intervals
 const CHORD_ROOTS := [1.0, 0.8909, 0.8409, 0.7492] # i, VII, VI, v
@@ -196,8 +199,13 @@ func _process(delta: float) -> void:
 				"wet": 1.0,
 			})
 
-	# Hypnotic rhythmic minor-Dorian musical engine (60 BPM shallow -> 45 BPM abyss!)
-	var beat_len := lerpf(1.00, 1.34, depth_norm) if submerged else 1.18
+	# Dynamic tempo: slow hypnotic abyssal pulse with depth, accelerating DRAMATICALLY as O2 runs low!
+	var o2_panic_raw := clampf((0.68 - oxygen_pct) / 0.68, 0.0, 1.0) if submerged else 0.0
+	var o2_panic := pow(o2_panic_raw, 1.25)
+	var base_beat_len := lerpf(0.96, 1.28, depth_norm) if submerged else 1.22
+	# Accelerates from calm (~47-62 BPM) up to urgent racing panic (~148 BPM) near 0% O2!
+	var panic_speed := lerpf(1.0, 2.75, o2_panic)
+	var beat_len := maxf(base_beat_len / panic_speed, 0.36)
 	_beat_time += delta
 	if _beat_time >= beat_len:
 		_beat_time -= beat_len
@@ -206,37 +214,61 @@ func _process(delta: float) -> void:
 			_chord_idx = (_chord_idx + 1) % CHORD_ROOTS.size()
 			_target_root_ratio = CHORD_ROOTS[_chord_idx]
 
-		var water_root_b := lerpf(73.42, 41.20, depth_norm) # D2 shallow -> E1 deep abyss!
+		# Dramatic depth-driven pitch descent: Surface 110Hz -> Shallow 82.4Hz (E2) -> Deep Abyss 36.7Hz (D1)!
+		var water_root_b := lerpf(82.41, 36.71, pow(depth_norm, 0.85))
 		var base_f := lerpf(110.0, water_root_b, 1.0 if submerged else 0.0) * _target_root_ratio
 
-		# Rhythmic deep bass pulse pocket (beats 0, 3, 6) swelling heavier deeper down
-		if _beat_idx == 0 or _beat_idx == 3 or _beat_idx == 6:
-			_pulse_env = 1.0 if _beat_idx == 0 else 0.72
+		# Rhythmic bass pulse intensifies with depth (more prominent kicks) AND low O2 (more frequent beats!)
+		var do_pulse := (_beat_idx == 0 or _beat_idx == 3 or _beat_idx == 6)
+		if depth_norm > 0.45 and _beat_idx == 4:
+			do_pulse = true
+		if o2_panic > 0.38 and _beat_idx % 2 == 0:
+			do_pulse = true
+		if o2_panic > 0.68:
+			do_pulse = true # Driving frantic pulse on every beat when critically low!
+		if do_pulse:
+			_pulse_env = 1.0 if _beat_idx == 0 else lerpf(0.68, 0.96, o2_panic)
+			var p_interval := 1.0 if _beat_idx == 0 else (1.498 if _beat_idx == 6 else (1.059 if (depth_norm > 0.68 and _beat_idx == 4) else 1.189))
+			var p_dur := lerpf(0.85, 0.34, o2_panic) if _beat_idx != 0 else lerpf(0.95, 0.42, o2_panic)
+			var p_gain := (lerpf(0.055, 0.23, depth_norm) if submerged else 0.036) * lerpf(1.0, 1.38, o2_panic)
+			p_gain *= 1.18 if _beat_idx == 0 else 0.78
 			_voices.append({
 				"type": "pulse",
 				"t": 0.0,
-				"dur": 0.85 if _beat_idx == 0 else 0.62,
-				"gain": (lerpf(0.08, 0.19, depth_norm) if submerged else 0.045) * (1.2 if _beat_idx == 0 else 0.78),
-				"freq": base_f * (1.0 if _beat_idx == 0 else (1.498 if _beat_idx == 6 else 1.189)),
-				"wet": 0.85,
+				"dur": p_dur,
+				"gain": p_gain,
+				"freq": base_f * p_interval,
+				"wet": lerpf(0.55, 0.25, o2_panic), # Tighter punchier kick when racing
 			})
 
-		# Update warm humming choir lead note on alternating beats
+		# Update warm humming choir lead note (adds eerie tension intervals deeper down)
 		var note_step: int = ARP_PATTERN[_beat_idx]
 		var mel_ratio: float = MELODY_INTERVALS[note_step % MELODY_INTERVALS.size()]
 		_target_hum_ratio = mel_ratio
 
-		# Eerie echoing arpeggio bell notes (darker & lower register as depth increases!)
-		if _beat_idx == 0 or _beat_idx == 2 or _beat_idx == 5 or _beat_idx == 7:
-			var oct := 4.0 if (not submerged or depth_norm < 0.35) else (3.0 if depth_norm < 0.7 else 2.0)
-			var accent := 1.0 if _beat_idx == 0 else (0.76 if _beat_idx == 5 else 0.58)
+		# Subtle urgent submarine ostinato tick as O2 drops below 50%
+		if submerged and o2_panic > 0.26:
+			_voices.append({
+				"type": "click",
+				"t": 0.0,
+				"dur": 0.045,
+				"gain": lerpf(0.02, 0.095, (o2_panic - 0.26) / 0.74) * (1.2 if _beat_idx % 2 == 0 else 0.7),
+				"freq": lerpf(580.0, 1240.0, o2_panic) * (1.15 if _beat_idx == 0 else 1.0),
+				"wet": 0.18,
+			})
+
+		# Eerie echoing arpeggio bell notes — crystalline high on surface, descending hauntingly deep underwater!
+		var do_bell := (_beat_idx == 0 or _beat_idx == 2 or _beat_idx == 5 or _beat_idx == 7) or (o2_panic > 0.55 and _beat_idx % 2 == 1)
+		if do_bell:
+			var oct := 6.0 if not submerged else (4.0 if depth_norm < 0.28 else (3.0 if depth_norm < 0.62 else 2.0))
+			var accent := 1.0 if _beat_idx == 0 else (0.76 if _beat_idx == 5 else 0.56)
 			_voices.append({
 				"type": "bell",
 				"t": 0.0,
-				"dur": 2.9,
-				"gain": (lerpf(0.052, 0.070, depth_norm) if submerged else 0.036) * accent,
+				"dur": lerpf(3.2, 1.5, o2_panic),
+				"gain": (lerpf(0.044, 0.082, depth_norm) if submerged else 0.030) * accent,
 				"freq": base_f * mel_ratio * oct,
-				"wet": 1.0,
+				"wet": lerpf(0.65, 1.0, depth_norm),
 			})
 
 	var frames := _playback.get_frames_available()
@@ -249,60 +281,72 @@ func _process(delta: float) -> void:
 
 	for _f in range(frames):
 		_phase += dt
-		_smooth_depth += (depth_norm - _smooth_depth) * 0.0003
-		_smooth_sub += (target_sub - _smooth_sub) * 0.0006
-		_smooth_root_ratio += (_target_root_ratio - _smooth_root_ratio) * 0.00025
-		_smooth_hum_ratio += (_target_hum_ratio - _smooth_hum_ratio) * 0.0004
-		_pulse_env *= 0.99982
+		_smooth_depth += (depth_norm - _smooth_depth) * 0.0008
+		_smooth_sub += (target_sub - _smooth_sub) * 0.0009
+		_smooth_o2_panic += (o2_panic - _smooth_o2_panic) * 0.0009
+		_smooth_root_ratio += (_target_root_ratio - _smooth_root_ratio) * 0.00035
+		_smooth_hum_ratio += (_target_hum_ratio - _smooth_hum_ratio) * 0.00055
+		_pulse_env *= lerpf(0.99982, 0.99945, _smooth_o2_panic)
 
 		# Double-filtered super silky noise (zero harsh brushing!)
 		var white := _rng.randf_range(-1.0, 1.0)
 		_lp_state += (white - _lp_state) * noise_cut
 		_lp_state2 += (_lp_state - _lp_state2) * noise_cut
 
-		# Strong pitch descent with depth: Surface 110Hz -> Shallow 73.4Hz -> Deep Abyss 41.2Hz + 20.6Hz sub!
-		var water_root := lerpf(73.42, 41.20, _smooth_depth)
+		# Strong unmistakable pitch descent with depth: Surface 110Hz -> Shallow 82.4Hz -> Deep Abyss 36.7Hz (D1!) + 18.4Hz sub!
+		var water_root := lerpf(82.41, 36.71, pow(_smooth_depth, 0.85))
+		var panic_bend := 1.0 + _smooth_o2_panic * 0.035 * sin(_phase * TAU * (1.8 + _smooth_o2_panic * 3.5))
 		var root_f := lerpf(110.0, water_root, _smooth_sub) * _smooth_root_ratio
-		var vib := 1.0 + 0.005 * sin(_phase * TAU * 3.8)
-		var breathe := 0.72 + 0.28 * sin(_phase * lerpf(0.28, 0.52, _smooth_depth))
+		var vib := 1.0 + lerpf(0.004, 0.011, maxf(_smooth_depth * 0.5, _smooth_o2_panic)) * sin(_phase * TAU * lerpf(3.4, 6.2, _smooth_o2_panic))
+		var breathe := 0.72 + 0.28 * sin(_phase * lerpf(0.28, 0.85, maxf(_smooth_depth * 0.6, _smooth_o2_panic)))
 
 		_drone_phase = fmod(_drone_phase + root_f * dt, 1.0)
 		_sub_phase = fmod(_sub_phase + (root_f * 0.5) * dt, 1.0)
 		_fifth_phase = fmod(_fifth_phase + (root_f * 1.498) * dt, 1.0)
-		var hum_f := root_f * _smooth_hum_ratio * 2.0 * vib
+		# Haunting dissonant tritone/minor-2nd abyssal pressure voice fading in below 30% depth or low O2!
+		var tension_ratio := lerpf(1.4142, 1.0595, _smooth_o2_panic)
+		_tension_phase = fmod(_tension_phase + (root_f * tension_ratio * panic_bend) * dt, 1.0)
+		var hum_f := root_f * _smooth_hum_ratio * 2.0 * vib * panic_bend
 		_choir_phase_a = fmod(_choir_phase_a + hum_f * dt, 1.0)
-		_choir_phase_b = fmod(_choir_phase_b + (hum_f * 1.006) * dt, 1.0)
-		_choir_phase_c = fmod(_choir_phase_c + (hum_f * 0.994) * dt, 1.0)
+		_choir_phase_b = fmod(_choir_phase_b + (hum_f * 1.007) * dt, 1.0)
+		_choir_phase_c = fmod(_choir_phase_c + (hum_f * 0.993) * dt, 1.0)
 
-		var d_main := sin(_drone_phase * TAU)
+		# Deep drone gets richer & darker as you descend (low-pass filtered saw/triangle-ish body)
+		var d_raw := sin(_drone_phase * TAU) * 0.72 + sin(_drone_phase * TAU * 2.0) * 0.28
+		var drone_cut := lerpf(0.16, 0.032, _smooth_depth * _smooth_sub)
+		_drone_lp += (d_raw - _drone_lp) * drone_cut
 		var d_sub := sin(_sub_phase * TAU)
 		var d_fifth := sin(_fifth_phase * TAU)
+		var d_tension := sin(_tension_phase * TAU) * 0.75 + sin(_tension_phase * TAU * 2.0) * 0.25
 
-		# Warm rhythmic humming choir pad (gently swells on each rhythmic pulse!)
+		# Warm rhythmic humming choir pad — opens airy on surface, turns thick, dark & oppressive in the abyss!
 		var h_raw := (
 			sin(_choir_phase_a * TAU) * 0.44
 			+ sin(_choir_phase_b * TAU) * 0.28
 			+ sin(_choir_phase_c * TAU) * 0.28
-			+ sin(_choir_phase_a * TAU * 2.0) * 0.14
+			+ sin(_choir_phase_a * TAU * 2.0) * (0.20 * (1.0 - _smooth_depth * 0.65))
 		)
-		var hum_cut := lerpf(0.090, 0.036, _smooth_depth)
+		var hum_cut := lerpf(0.135, 0.024, _smooth_depth)
 		_hum_lp += (h_raw - _hum_lp) * hum_cut
-		var hum_swell := 0.62 + 0.38 * _pulse_env
-		var hum_gain := lerpf(0.055, 0.145, _smooth_sub) * (0.85 + 0.35 * _smooth_depth) * hum_swell
+		var hum_swell := lerpf(0.58, 0.40, _smooth_o2_panic) + lerpf(0.42, 0.60, _smooth_o2_panic) * _pulse_env
+		var hum_gain := lerpf(0.042, 0.165, _smooth_sub) * lerpf(0.75, 1.42, _smooth_depth) * hum_swell
 
-		var sub_gain := lerpf(0.025, 0.175, _smooth_depth) * _smooth_sub
-		var main_gain := lerpf(0.022, 0.105, _smooth_sub) * (0.75 + 0.45 * _smooth_depth)
-		var fifth_gain := lerpf(0.015, 0.048, _smooth_sub) * (1.0 - 0.35 * _smooth_depth)
+		var sub_gain := lerpf(0.015, 0.245, pow(_smooth_depth, 0.85)) * _smooth_sub
+		var main_gain := lerpf(0.018, 0.125, _smooth_sub) * lerpf(0.70, 1.45, _smooth_depth)
+		var fifth_gain := lerpf(0.020, 0.055, _smooth_sub) * (1.0 - 0.55 * _smooth_depth)
+		var tension_amt := clampf((_smooth_depth - 0.28) / 0.72, 0.0, 1.0) * 0.075 + _smooth_o2_panic * 0.060
+		var tension_gain := tension_amt * _smooth_sub * (0.7 + 0.3 * sin(_phase * lerpf(0.35, 1.4, _smooth_o2_panic)))
 
-		var music := d_main * main_gain * breathe
-		music += d_sub * sub_gain * (0.82 + 0.18 * sin(_phase * 0.24))
+		var music := _drone_lp * main_gain * breathe
+		music += d_sub * sub_gain * (0.82 + 0.18 * sin(_phase * 0.26))
 		music += d_fifth * fifth_gain * (0.65 + 0.35 * cos(_phase * 0.19))
+		music += d_tension * tension_gain
 		music += _hum_lp * hum_gain
 
 		# Whisper-quiet silky ambience (no foreground brushing/static!)
-		var ambience := _lp_state2 * lerpf(0.014, 0.026 + 0.018 * _smooth_depth, _smooth_sub)
+		var ambience := _lp_state2 * lerpf(0.012, 0.024 + 0.022 * _smooth_depth, _smooth_sub)
 		var dry := ambience + music
-		var wet_send := music * (0.12 + 0.12 * _smooth_depth)
+		var wet_send := music * lerpf(0.09, 0.30, _smooth_depth)
 
 		# Mix active one-shot voices
 		var idx := _voices.size() - 1
@@ -380,10 +424,10 @@ func _process(delta: float) -> void:
 				wet_send += vs * wsend
 			idx -= 1
 
-		# Very subtle damped cavern echo (never muddy or overwhelming!)
-		var fb := lerpf(0.18, 0.34, _smooth_depth) * lerpf(0.85, 1.0, _smooth_sub)
-		var damp := lerpf(0.26, 0.14, _smooth_depth)
-		var wet_mix := lerpf(0.10, 0.24, _smooth_depth) * lerpf(0.80, 1.0, _smooth_sub)
+		# Subtle damped cavern echo that deepens noticeably in the abyss (bubbles remain 100% dry!)
+		var fb := lerpf(0.16, 0.40, _smooth_depth) * lerpf(0.85, 1.0, _smooth_sub)
+		var damp := lerpf(0.32, 0.11, _smooth_depth)
+		var wet_mix := lerpf(0.08, 0.30, _smooth_depth) * lerpf(0.80, 1.0, _smooth_sub)
 
 		var dl := _echo_l[_echo_idx_l]
 		var dr := _echo_r[_echo_idx_r]
