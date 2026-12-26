@@ -433,6 +433,11 @@ func _draw_dive_hud() -> void:
 	else:
 		_t(Vector2(pad, pad + 10.0), "H  CONTROLS    ·    ESC  PAUSE", 10, C_MUTED)
 
+	# 3b. Top-Right: tiny unobtrusive FPS counter + active seed ID
+	var tr_txt := "%d FPS  ·  SEED %d" % [Engine.get_frames_per_second(), _seed_value]
+	var tr_w := _w(tr_txt, 10)
+	_t(Vector2(s.x - pad - tr_w, pad + 10.0), tr_txt, 10, Color(C_MUTED.r, C_MUTED.g, C_MUTED.b, 0.65))
+
 	# 4. Bottom-Center (submerged) / Bottom-Left (dry): razor-clean flat O2 dive gauge
 	var ox_pct: float = clampf(_state["oxygen_pct"], 0.0, 1.0)
 	var ox_sec: float = _state.get("oxygen_sec", ox_pct * DiverPlayer.MAX_OXYGEN)

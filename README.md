@@ -41,14 +41,11 @@ Start beneath a starlit aurora sky, descend a claustrophobic spiral tunnel throu
 Requires **Godot 4.8+** with Forward+ Vulkan support.
 
 ```bash
-# Default seed (1337)
+# Random seed each run (default)
 godot --path .
 
 # Specific numeric seed
 godot --path . -- --seed=4242
-
-# Random seed each run
-godot --path . -- --seed=random
 
 # Arbitrary string seed (hashed deterministically)
 godot --path . -- --seed=my-cave

@@ -3,7 +3,8 @@ extends Node3D
 ## Sets up Forward+ Environment, volumetric fog, cenote sunlight, cave generation,
 ## diving player, post-FX underwater overlay, procedural audio, and HUD.
 
-@export var cave_seed: int = 1337
+## Default 0 picks a fresh random seed every launch; pass --seed=<id> to pin one.
+@export var cave_seed: int = 0
 
 const SURVEY_SITES := [1337, 4242, 7, 2026, 88, 99] # Slate, Glacial, Lush, Silt, Obsidian, Amber
 var _site_idx: int = 0
@@ -50,7 +51,11 @@ func _resolve_seed() -> int:
 			return val.to_int()
 		# Allow arbitrary string seeds (hashed deterministically to positive int)
 		return absi(val.hash())
-	return cave_seed
+	if cave_seed != 0:
+		return absi(cave_seed)
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	return int(rng.randi() & 0x7fffffff)
 
 
 func _ready() -> void:
