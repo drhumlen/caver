@@ -10,6 +10,7 @@ var theme: CaveTheme
 var fish: CaveFish
 var crabs: CaveCrabs
 var birds: CaveBirds
+var dressing: CaveDressing
 var cave_material: ShaderMaterial
 var water_material: ShaderMaterial
 var halocline_layers: Array[Dictionary] = []
@@ -145,6 +146,11 @@ func build_world(seed_value: int = 1337) -> void:
 	birds.name = "CaveBirds"
 	add_child(birds)
 	birds.build_all(sdf, seed_value)
+
+	dressing = CaveDressing.new()
+	dressing.name = "CaveDressing"
+	add_child(dressing)
+	dressing.build_all(sdf, theme, seed_value)
 
 	var dt := Time.get_ticks_msec() - t0
 	print("Cenote Obscura cave built in %d ms (%d vertices)" % [dt, cave_mesh.surface_get_array_len(0)])
