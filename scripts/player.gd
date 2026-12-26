@@ -12,6 +12,7 @@ signal splash_occurred(entering_water: bool)
 signal sonar_triggered(origin: Vector3)
 signal tool_event(kind: String)
 signal site_cycle_requested()
+signal site_travel_requested(archetype: int, is_random: bool, dest_name: String)
 signal gear_changed(rig_name: String, rig_desc: String)
 signal flares_refilled()
 
@@ -390,12 +391,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("interact"):
 		_try_interact()
 
-	# Scroll wheel cycles glowstick color
+	# Scroll wheel cycles glowstick color; Left-click travels/interacts when aimed at a clearing signpost!
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_cycle_glow_color(1)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_cycle_glow_color(-1)
+		elif event.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			var tgt := _find_targeted_site_post()
+			if not tgt.is_empty():
+				tool_event.emit("light")
+				site_travel_requested.emit(int(tgt["archetype"]), bool(tgt["is_random"]), tgt["name"])
 
 	# === PS5 DualSense / Standard Gamepad Buttons ===
 	if event is InputEventJoypadButton and event.pressed:
@@ -527,6 +533,32 @@ func reset_for_site(cave: CaveGenerator, rescue: RescueMission) -> void:
 	_sonar_cooldown = 0.0
 
 
+func _find_targeted_site_post() -> Dictionary:
+	if not _cave or not _cave.dressing:
+		return {}
+	var best: Dictionary = {}
+	var best_score := 999.0
+	var cam_fwd := -camera.global_transform.basis.z
+	var cam_pos := camera.global_position
+	for sp in _cave.dressing.site_posts:
+		var sp_p: Vector3 = sp["pos"] + Vector3(0.0, 1.0, 0.0)
+		var d_player := global_position.distance_to(sp["pos"])
+		var to_sp := sp_p - cam_pos
+		var d_cam := to_sp.length()
+		if d_player < 2.6:
+			if d_player < best_score:
+				best_score = d_player
+				best = sp
+		elif d_cam < 11.5 and d_cam > 0.2:
+			var dot := cam_fwd.dot(to_sp / d_cam)
+			if dot > 0.965: # ~15 deg comfortable gaze cone for direct click-to-travel!
+				var sc := d_cam * (1.0 - dot + 0.02)
+				if sc < best_score:
+					best_score = sc
+					best = sp
+	return best
+
+
 func _try_interact() -> void:
 	if _rescue and _rescue.try_rescue(global_position):
 		# Emergency buddy-air transfer refills O2, headlamp battery & all flare tiers (incl. rare Blue XL)!
@@ -539,9 +571,10 @@ func _try_interact() -> void:
 		return
 	if _cave and _cave.dressing:
 		var dr := _cave.dressing
-		if dr.survey_post_pos != Vector3.ZERO and global_position.distance_to(dr.survey_post_pos) < 3.4:
+		var tgt := _find_targeted_site_post()
+		if not tgt.is_empty():
 			tool_event.emit("light")
-			site_cycle_requested.emit()
+			site_travel_requested.emit(int(tgt["archetype"]), bool(tgt["is_random"]), tgt["name"])
 			return
 		if dr.flare_crate_pos != Vector3.ZERO and global_position.distance_to(dr.flare_crate_pos) < 2.8:
 			refill_flares()
@@ -983,9 +1016,10 @@ func _physics_process(delta: float) -> void:
 		else:
 			can_interact = true
 			interact_label = "RESCUE DIVER  ·  E / TOUCHPAD"
-	elif _cave and _cave.dressing and _cave.dressing.survey_post_pos != Vector3.ZERO and global_position.distance_to(_cave.dressing.survey_post_pos) < 3.4:
+	elif _cave and _cave.dressing and not _find_targeted_site_post().is_empty():
+		var tgt := _find_targeted_site_post()
 		can_interact = true
-		interact_label = "SITE %d · %s  ·  E / TOUCHPAD NEXT SITE" % [_cave.sdf.seed_value, _cave.theme.display_name]
+		interact_label = "TRAVEL TO %s  ·  E / CLICK" % tgt["name"]
 	elif _cave and _cave.dressing and _cave.dressing.flare_crate_pos != Vector3.ZERO and global_position.distance_to(_cave.dressing.flare_crate_pos) < 2.8:
 		can_interact = true
 		interact_label = "REFILL ALL FLARES & BATTERY  ·  E / TOUCHPAD"

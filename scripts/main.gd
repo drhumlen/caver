@@ -106,6 +106,7 @@ func _ready() -> void:
 	_player.sonar_triggered.connect(_on_sonar)
 	_player.tool_event.connect(_on_tool_event)
 	_player.site_cycle_requested.connect(_on_site_cycle_requested)
+	_player.site_travel_requested.connect(_on_site_travel_requested)
 	_player.gear_changed.connect(_on_gear_changed)
 	_player.flares_refilled.connect(_on_flares_refilled)
 	_player.respawned.connect(_on_respawned)
@@ -364,19 +365,31 @@ func _on_flares_refilled() -> void:
 	_hud.show_toast("FLARES & HEADLAMP BATTERY REFILLED", Color(0.45, 0.92, 1.0), 3.4)
 
 
+func _pick_fresh_seed(target_archetype: int, is_random: bool) -> int:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	for _i in range(400):
+		var cand := int(rng.randi() & 0x7fffffff)
+		if cand == 0 or cand == cave_seed:
+			continue
+		if is_random:
+			return cand
+		if CaveTheme.from_seed(cand).archetype == target_archetype:
+			return cand
+	return absi(cave_seed + 137)
+
+
+func _on_site_travel_requested(archetype: int, is_random: bool, dest_name: String) -> void:
+	var new_seed := _pick_fresh_seed(archetype, is_random)
+	_switch_site(new_seed, dest_name)
+
+
 func _on_site_cycle_requested() -> void:
-	_site_idx = (_site_idx + 1) % (SURVEY_SITES.size() + 1)
-	var new_seed: int
-	if _site_idx < SURVEY_SITES.size():
-		new_seed = SURVEY_SITES[_site_idx]
-	else:
-		var rng := RandomNumberGenerator.new()
-		rng.randomize()
-		new_seed = int(rng.randi() & 0x7fffffff)
+	var new_seed := _pick_fresh_seed(-1, true)
 	_switch_site(new_seed)
 
 
-func _switch_site(new_seed: int) -> void:
+func _switch_site(new_seed: int, dest_label: String = "") -> void:
 	cave_seed = new_seed
 	print("Switching to dive site seed: %d" % cave_seed)
 	if _cave:
@@ -406,6 +419,7 @@ func _switch_site(new_seed: int) -> void:
 	_rescue.mission_complete.connect(_on_mission_complete)
 
 	_player.reset_for_site(_cave, _rescue)
-	_player.global_position = CaveSDF.SPAWN_POS + Vector3(1.6 * _cave.sdf.spiral_sign, 0.2, 0.0)
+	_player.global_position = CaveSDF.SPAWN_POS
 	_hud.set_seed_label(cave_seed, _cave.theme.display_name)
-	_hud.show_toast("SITE %d  •  %s" % [cave_seed, _cave.theme.display_name], Color(0.32, 0.96, 0.84), 4.5)
+	var tag := dest_label if dest_label != "" else _cave.theme.display_name
+	_hud.show_toast("TRAVELED TO %s  •  SEED %d" % [tag, cave_seed], Color(0.32, 0.96, 0.84), 4.5)

@@ -13,6 +13,7 @@ var _rng: RandomNumberGenerator
 # Interactive world-space anchors queried by DiverPlayer
 var survey_post_pos: Vector3 = Vector3.ZERO
 var _survey_face_mat: StandardMaterial3D
+var site_posts: Array[Dictionary] = [] # [{name, archetype, is_random, col, pos}]
 var gear_stations: Array[Dictionary] = [] # [{id, name, desc, pos}]
 var flare_crate_pos: Vector3 = Vector3.ZERO
 
@@ -615,95 +616,113 @@ func _make_sign_texture(tw: int, th: int, lines: Array, ink_col: Color, warn_ico
 
 
 # ==============================================================================
-# 2B. OUTSIDE WEATHERED SURVEY POST (SEED / SITE SELECTOR)
+# 2B. OUTSIDE DESTINATION SIGNPOST ROW (DIRECT BIOME / RANDOM TELEPORT)
 # ==============================================================================
-func _build_survey_post(seed_val: int) -> void:
-	"""Interactive weathered timber compass post in the clearing displaying the current dive site."""
+func _build_survey_post(_seed_val: int) -> void:
+	"""Fanned cluster of weathered destination signposts in the clearing leading to fresh unique biome seeds."""
+	site_posts.clear()
+	survey_post_pos = Vector3.ZERO
 	var s := _sdf.spiral_sign
-	var p := _snap_to_floor(Vector3(4.8 * s, 11.2, 27.4))
-	survey_post_pos = p
+
+	var root := Node3D.new()
+	root.name = "DestinationSignposts"
+	add_child(root)
 
 	var mat_wood := StandardMaterial3D.new()
 	mat_wood.albedo_color = Color(0.24, 0.16, 0.10)
 	mat_wood.roughness = 0.92
 	var mat_brass := StandardMaterial3D.new()
-	mat_brass.albedo_color = Color(0.68, 0.54, 0.28)
-	mat_brass.metallic = 0.78
-	mat_brass.roughness = 0.36
-	var mat_dial := StandardMaterial3D.new()
-	mat_dial.albedo_color = Color(0.14, 0.92, 0.78)
-	mat_dial.emission_enabled = true
-	mat_dial.emission = Color(0.10, 0.72, 0.62)
-	mat_dial.emission_energy_multiplier = 1.6
+	mat_brass.albedo_color = Color(0.62, 0.50, 0.28)
+	mat_brass.metallic = 0.72
+	mat_brass.roughness = 0.42
 
-	var node := Node3D.new()
-	node.name = "SurveyPost"
-	node.position = p
-	node.rotation.y = -0.35 * s
-	add_child(node)
+	# 6 distinct destination posts fanned cleanly along the open side of the clearing (zero overlap with cave mouth!)
+	var destinations := [
+		{"name": "GLACIAL RIFT", "arch": CaveTheme.Archetype.GLACIAL_FRACTURE, "rand": false, "col": Color(0.46, 0.88, 1.0), "pos": Vector3(4.3 * s, 11.2, 26.2), "yaw": -0.58 * s},
+		{"name": "CRIMSON VEIN", "arch": CaveTheme.Archetype.CRIMSON_IRONSTONE, "rand": false, "col": Color(1.0, 0.42, 0.28), "pos": Vector3(5.6 * s, 11.2, 27.6), "yaw": -0.82 * s},
+		{"name": "JADE GROTTO", "arch": CaveTheme.Archetype.JADE_THERMAL, "rand": false, "col": Color(0.22, 0.96, 0.64), "pos": Vector3(5.8 * s, 11.2, 29.5), "yaw": -1.10 * s},
+		{"name": "VIOLET GEODE", "arch": CaveTheme.Archetype.VIOLET_GEODE, "rand": false, "col": Color(0.76, 0.46, 1.0), "pos": Vector3(-4.5 * s, 11.2, 26.8), "yaw": 0.60 * s},
+		{"name": "OPAL TRENCH", "arch": CaveTheme.Archetype.OPAL_TRENCH, "rand": false, "col": Color(0.64, 0.98, 0.92), "pos": Vector3(-5.6 * s, 11.2, 28.5), "yaw": 0.92 * s},
+		{"name": "UNKNOWN ABYSS", "arch": -1, "rand": true, "col": Color(0.95, 0.88, 0.64), "pos": Vector3(-5.2 * s, 11.2, 30.6), "yaw": 1.24 * s},
+	]
 
 	var post_m := CylinderMesh.new()
-	post_m.top_radius = 0.068
-	post_m.bottom_radius = 0.088
-	post_m.height = 1.48
-	var post := MeshInstance3D.new()
-	post.mesh = post_m
-	post.material_override = mat_wood
-	post.position.y = 0.72
-	node.add_child(post)
-
-	# Small brass surveyor compass cap on top
+	post_m.top_radius = 0.056
+	post_m.bottom_radius = 0.072
+	post_m.height = 1.44
 	var rim_m := CylinderMesh.new()
-	rim_m.top_radius = 0.13
-	rim_m.bottom_radius = 0.11
-	rim_m.height = 0.07
-	var rim := MeshInstance3D.new()
-	rim.mesh = rim_m
-	rim.material_override = mat_brass
-	rim.position.y = 1.48
-	node.add_child(rim)
-
+	rim_m.top_radius = 0.105
+	rim_m.bottom_radius = 0.090
+	rim_m.height = 0.06
 	var dial_m := CylinderMesh.new()
-	dial_m.top_radius = 0.095
-	dial_m.bottom_radius = 0.095
-	dial_m.height = 0.02
-	var dial := MeshInstance3D.new()
-	dial.mesh = dial_m
-	dial.material_override = mat_dial
-	dial.position.y = 1.52
-	node.add_child(dial)
+	dial_m.top_radius = 0.078
+	dial_m.bottom_radius = 0.078
+	dial_m.height = 0.025
 
-	# Site name plate hanging on the post facing the spawn clearing
-	var plank := _make_plank_mesh(1.16, 0.52, 0.05)
-	var board := MeshInstance3D.new()
-	board.mesh = plank
-	board.material_override = mat_wood
-	board.position = Vector3(0.0, 1.12, 0.075)
-	node.add_child(board)
+	for d in destinations:
+		var p := _snap_to_floor(d["pos"])
+		var col: Color = d["col"]
+		site_posts.append({
+			"name": d["name"],
+			"archetype": int(d["arch"]),
+			"is_random": bool(d["rand"]),
+			"col": col,
+			"pos": p,
+		})
 
-	_survey_face_mat = StandardMaterial3D.new()
-	_survey_face_mat.roughness = 0.90
-	_survey_face_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	update_survey_plate(seed_val, _theme.display_name)
-	var face := MeshInstance3D.new()
-	var qm := QuadMesh.new()
-	qm.size = Vector2(1.10, 0.46)
-	face.mesh = qm
-	face.material_override = _survey_face_mat
-	face.position = Vector3(0.0, 1.12, 0.105)
-	node.add_child(face)
+		var node := Node3D.new()
+		node.position = p
+		node.rotation.y = float(d["yaw"])
+		root.add_child(node)
+
+		var post := MeshInstance3D.new()
+		post.mesh = post_m
+		post.material_override = mat_wood
+		post.position.y = 0.70
+		node.add_child(post)
+
+		var rim := MeshInstance3D.new()
+		rim.mesh = rim_m
+		rim.material_override = mat_brass
+		rim.position.y = 1.42
+		node.add_child(rim)
+
+		# Subtle biome-colored top marker gem/dial
+		var dmat := StandardMaterial3D.new()
+		dmat.albedo_color = col
+		dmat.emission_enabled = true
+		dmat.emission = col
+		dmat.emission_energy_multiplier = 1.5
+		var dial := MeshInstance3D.new()
+		dial.mesh = dial_m
+		dial.material_override = dmat
+		dial.position.y = 1.46
+		node.add_child(dial)
+
+		var plank := _make_plank_mesh(1.26, 0.48, 0.05)
+		var board := MeshInstance3D.new()
+		board.mesh = plank
+		board.material_override = mat_wood
+		board.position = Vector3(0.0, 1.08, 0.065)
+		node.add_child(board)
+
+		var sub_lbl := "RANDOM SEED" if bool(d["rand"]) else "NEW SEED"
+		var tex := _make_sign_texture(512, 196, [d["name"], sub_lbl], col, false)
+		var fmat := StandardMaterial3D.new()
+		fmat.albedo_texture = tex
+		fmat.roughness = 0.90
+		fmat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		var face := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(1.20, 0.42)
+		face.mesh = qm
+		face.material_override = fmat
+		face.position = Vector3(0.0, 1.08, 0.095)
+		node.add_child(face)
 
 
-func update_survey_plate(seed_val: int, biome_name: String) -> void:
-	if not _survey_face_mat:
-		return
-	var tex := _make_sign_texture(
-		512, 214,
-		["SITE %d" % seed_val, biome_name, "E  NEXT SITE"],
-		Color(0.32, 0.96, 0.84),
-		false
-	)
-	_survey_face_mat.albedo_texture = tex
+func update_survey_plate(_seed_val: int, _biome_name: String) -> void:
+	pass
 
 
 # ==============================================================================
