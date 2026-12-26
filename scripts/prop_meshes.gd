@@ -474,6 +474,50 @@ static func make_kelp_blade(seed_val: int = 1, height: float = 1.6) -> ArrayMesh
 	return st.commit()
 
 
+static func make_bird_body_mesh(length: float = 0.26) -> ArrayMesh:
+	"""Sleek curved cave-bird / swiftlet body facing -Z with forked tail."""
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var h := length * 0.16
+	var w := length * 0.14
+	var nose := Vector3(0.0, 0.0, -length * 0.55)
+	var tail_l := Vector3(-w * 1.25, h * 0.1, length * 0.62)
+	var tail_r := Vector3(w * 1.25, h * 0.1, length * 0.62)
+	var mid_t := Vector3(0.0, h, 0.0)
+	var mid_b := Vector3(0.0, -h * 0.7, 0.0)
+	var mid_l := Vector3(-w, 0.0, 0.0)
+	var mid_r := Vector3(w, 0.0, 0.0)
+	# Front diamond
+	st.add_vertex(nose); st.add_vertex(mid_t); st.add_vertex(mid_r)
+	st.add_vertex(nose); st.add_vertex(mid_r); st.add_vertex(mid_b)
+	st.add_vertex(nose); st.add_vertex(mid_b); st.add_vertex(mid_l)
+	st.add_vertex(nose); st.add_vertex(mid_l); st.add_vertex(mid_t)
+	# Swept forked tail
+	var tail_c := Vector3(0.0, 0.0, length * 0.35)
+	st.add_vertex(mid_t); st.add_vertex(tail_c); st.add_vertex(mid_r)
+	st.add_vertex(mid_t); st.add_vertex(mid_l); st.add_vertex(tail_c)
+	st.add_vertex(mid_l); st.add_vertex(tail_l); st.add_vertex(tail_c)
+	st.add_vertex(tail_c); st.add_vertex(tail_r); st.add_vertex(mid_r)
+	st.generate_normals()
+	return st.commit()
+
+
+static func make_bird_wing_mesh(span: float = 0.30) -> ArrayMesh:
+	"""Single curved swept swiftlet wing extending along -X (mirror scale.x = -1 for right wing)."""
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var root_f := Vector3(0.0, 0.0, -0.06)
+	var root_b := Vector3(0.0, 0.0, 0.05)
+	var elbow_f := Vector3(-span * 0.48, 0.03, -0.05)
+	var elbow_b := Vector3(-span * 0.48, 0.015, 0.04)
+	var tip := Vector3(-span, -0.01, 0.09)
+	st.add_vertex(root_f); st.add_vertex(elbow_f); st.add_vertex(elbow_b)
+	st.add_vertex(root_f); st.add_vertex(elbow_b); st.add_vertex(root_b)
+	st.add_vertex(elbow_f); st.add_vertex(tip); st.add_vertex(elbow_b)
+	st.generate_normals()
+	return st.commit()
+
+
 static func make_soft_dot_texture(size: int = 64, hardness: float = 0.25) -> GradientTexture2D:
 	"""Smooth circular radial-falloff sprite texture so particles look round & silky, never square."""
 	var grad := Gradient.new()

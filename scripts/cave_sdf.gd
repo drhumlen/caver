@@ -48,7 +48,8 @@ var entrance_pts: Array[Vector3] = []
 var survivor_pos: Vector3 = Vector3(-26.8, -51.4, -59.2)
 var flare_positions: Array[Vector3] = []
 var vast_caverns: Array[Dictionary] = [] # [{name, center, radii}] colossal flooded deep cathedrals!
-var dry_caverns: Array[Dictionary] = []  # [{name, center, radii}] over-water dry caving rooms!
+var dry_caverns: Array[Dictionary] = []  # [{name, center, radii, has_crystals, has_birds, has_torches}]
+var crystal_rooms: Array[Dictionary] = [] # [{center, r, is_hero}] varied per seed!
 var extra_branch_count: int = 0
 
 # Primitive carving records (negative space)
@@ -274,74 +275,97 @@ func _build_layout() -> void:
 	column_world = to_world(COLUMN_HALL_CENTER)
 	air_bell_world = to_world(AIR_BELL_CENTER)
 
-	# === 2. DRY UPPER GALLERY ("The Echoing Arch", always opposite spiral entrance!) ===
-	var echo_end_dry := to_world_dry(Vector3(24.0, 4.6, -22.5))
-	var echo_mid_dry := to_world_dry(Vector3(24.0, 6.5, -4.5))
-	_add_chain(
-		[
-			to_world_dry(Vector3(6.2, 3.2, 7.4)),
-			to_world_dry(Vector3(12.2, 4.0, 4.2)),
-			to_world_dry(Vector3(19.5, 5.2, 0.5)),
-			to_world_dry(Vector3(25.2, 5.8, -6.5)),
-			to_world_dry(Vector3(26.5, 5.2, -14.8)),
-			echo_end_dry,
-		],
-		[3.1, 2.8, 3.4, 3.6, 3.0, 3.6],
-		2.3
-	)
-	_add_chamber(echo_mid_dry, Vector3(6.2, 4.6, 5.8), 2.6)
-	# Connect Echoing Arch smoothly to the seed-transformed Crystal Cathedral!
-	_add_tunnel(echo_end_dry, crystal_world + Vector3(0.0, 2.0, 0.0), 3.4, 4.2, 2.5)
-
-	# === 2b. OVER-WATER CAVING SEQUENCE (Dry Room -> Sump -> Dry Room -> Sump -> Deep Plunge!) ===
+	# === 2. PROCEDURAL DRY ENTRANCE CHAIN (unique count, layout, crystals, birds, torches per seed!) ===
 	dry_caverns.clear()
-	# Flooded Sump 1: dips underwater from ECHOING ARCH across to MOSSY TERRACE
-	_add_chain(
-		[
-			to_world_dry(Vector3(28.0, 4.6, -3.6)),
-			to_world_dry(Vector3(32.5, 1.4, -2.4)),
-			to_world_dry(Vector3(36.8, -3.0, -0.2)),
-			to_world_dry(Vector3(41.2, -3.2, 2.2)),
-			to_world_dry(Vector3(45.2, 1.6, 4.0)),
-		],
-		[3.1, 2.75, 2.70, 2.75, 3.2],
-		1.8
-	)
-	# Dry Room 2: "MOSSY TERRACE" — wide dry chamber with flat ledge & rock pillar
-	var terrace_c := to_world_dry(Vector3(51.2, 5.4, 5.4))
-	var terrace_r := Vector3(9.4, 7.6, 8.8)
-	_add_chamber(terrace_c, terrace_r, 3.0)
-	_add_solid_ellipsoid(to_world_dry(Vector3(51.8, -0.6, 5.6)), Vector3(8.4, 2.1, 7.8), 1.6)
-	_add_pillar(to_world_dry(Vector3(54.2, -2.0, 7.8)), to_world_dry(Vector3(53.6, 13.5, 7.2)), 1.35, 1.5)
-	dry_caverns.append({"name": "MOSSY TERRACE", "center": terrace_c, "radii": terrace_r})
+	crystal_rooms.clear()
+	var echo_side := -spiral_sign
+	var room_names := ["ECHOING ARCH", "SHARD GALLERY", "MOSSY TERRACE", "SWIFTLET VAULT", "THE OVERLOOK", "DRIPSTONE HALL"]
+	# Shuffle names deterministically so consecutive rooms never repeat the same name!
+	for ni in range(room_names.size() - 1, 0, -1):
+		var j := _layout_rng.randi_range(0, ni)
+		var tmp: String = room_names[ni]
+		room_names[ni] = room_names[j]
+		room_names[j] = tmp
+	var num_dry := _layout_rng.randi_range(2, 4)
+	var cur_pos := Vector3(echo_side * 6.5, 3.2, 7.2)
+	var last_room_c := cur_pos
+	var prev_was_sump := false
 
-	# Flooded Sump 2: short underwater crossing looping north to THE OVERLOOK
+	for ri in range(num_dry):
+		var step_dist := _layout_rng.randf_range(16.0, 22.0)
+		var base_ang := (0.0 if echo_side > 0.0 else PI) + _layout_rng.randf_range(-0.65, 0.55)
+		if ri == 0:
+			base_ang = (-0.52 if echo_side > 0.0 else PI + 0.52) + _layout_rng.randf_range(-0.28, 0.28)
+		else:
+			base_ang = (-1.15 if echo_side > 0.0 else PI + 1.15) + _layout_rng.randf_range(-0.55, 0.55)
+		var rx := _layout_rng.randf_range(7.2, 11.4)
+		var ry := _layout_rng.randf_range(5.6, 9.2)
+		var rz := _layout_rng.randf_range(6.8, 10.6)
+		var room_y := _layout_rng.randf_range(4.6, 7.2)
+		var next_c := Vector3(
+			clampf(cur_pos.x + cos(base_ang) * step_dist, -58.0, 58.0),
+			room_y,
+			clampf(cur_pos.z + sin(base_ang) * step_dist, -38.0, 12.0)
+		)
+		# Keep safely away from outside clearing & spiral entrance
+		if next_c.z > 6.5 and absf(next_c.x) < 18.0:
+			next_c.x = echo_side * 22.0
+
+		# Randomly link rooms via a short flooded sump OR a curving dry rock bridge!
+		var use_sump := (ri > 0 and _layout_rng.randf() < 0.62 and not prev_was_sump)
+		prev_was_sump = use_sump
+		var mid := (cur_pos + next_c) * 0.5
+		if use_sump:
+			var sump_y := _layout_rng.randf_range(-3.6, -2.5)
+			var q1 := cur_pos.lerp(next_c, 0.25)
+			var q2 := cur_pos.lerp(next_c, 0.75)
+			_add_chain(
+				[cur_pos, Vector3(q1.x, 1.4, q1.z), Vector3(mid.x, sump_y, mid.z), Vector3(q2.x, 1.6, q2.z), next_c],
+				[3.0, 2.75, 2.70, 2.75, 3.1],
+				1.8
+			)
+		else:
+			mid += Vector3(_layout_rng.randf_range(-2.6, 2.6), _layout_rng.randf_range(0.0, 1.8), _layout_rng.randf_range(-2.6, 2.6))
+			_add_chain(
+				[cur_pos, mid, next_c],
+				[3.0, _layout_rng.randf_range(2.6, 3.4), 3.3],
+				2.0
+			)
+
+		# Carve chamber + flat walkable dry floor shelf above water (+1.2..+2.2m)
+		_add_chamber(next_c, Vector3(rx, ry, rz), 3.0)
+		_add_solid_ellipsoid(Vector3(next_c.x, -0.5, next_c.z), Vector3(rx * 0.86, _layout_rng.randf_range(1.9, 2.5), rz * 0.86), 1.6)
+		if _layout_rng.randf() < 0.6:
+			var px := next_c.x + _layout_rng.randf_range(-rx * 0.35, rx * 0.35)
+			var pz := next_c.z + _layout_rng.randf_range(-rz * 0.35, rz * 0.35)
+			_add_pillar(Vector3(px, -2.0, pz), Vector3(px + _layout_rng.randf_range(-0.6, 0.6), next_c.y + ry * 0.95, pz), _layout_rng.randf_range(1.0, 1.6), 1.4)
+
+		var has_crys := _layout_rng.randf() < 0.58
+		var has_birds := _layout_rng.randf() < 0.62
+		var has_torches := _layout_rng.randf() < 0.55
+		dry_caverns.append({
+			"name": room_names[ri % room_names.size()],
+			"center": next_c,
+			"radii": Vector3(rx, ry, rz),
+			"has_crystals": has_crys,
+			"has_birds": has_birds,
+			"has_torches": has_torches,
+		})
+		if has_crys:
+			crystal_rooms.append({"center": next_c, "r": maxf(rx, rz), "is_hero": (ri == num_dry - 1 and _layout_rng.randf() < 0.6)})
+
+		cur_pos = Vector3(next_c.x, 3.2, next_c.z)
+		last_room_c = next_c
+
+	# Guarantee Crystal Cathedral also varies (sometimes huge hero spire, sometimes sparse mineral shards)
+	crystal_rooms.append({"center": crystal_world + Vector3(0.0, 2.5, 0.0), "r": 12.2, "is_hero": _layout_rng.randf() < 0.55})
+
+	# Connect the final dry room smoothly down into Crystal Cathedral OR deep vault!
+	var plunge_target := crystal_world + Vector3(0.0, 1.5, 0.0) if (_layout_rng.randf() < 0.55) else vault_world
+	var drop_mid := last_room_c.lerp(plunge_target, 0.5)
 	_add_chain(
-		[
-			to_world_dry(Vector3(52.4, 2.2, -1.5)),
-			to_world_dry(Vector3(54.2, -1.8, -6.5)),
-			to_world_dry(Vector3(53.2, -3.6, -11.6)),
-			to_world_dry(Vector3(50.6, -2.4, -16.8)),
-			to_world_dry(Vector3(47.8, 2.0, -21.2)),
-		],
-		[3.1, 2.75, 2.70, 2.75, 3.2],
-		1.8
-	)
-	# Dry Room 3: "THE OVERLOOK" — dramatic dry ledge overlooking the plunge into the deep flooded abyss!
-	var overlook_c := to_world_dry(Vector3(44.8, 6.2, -27.5))
-	var overlook_r := Vector3(10.8, 9.2, 9.6)
-	_add_chamber(overlook_c, overlook_r, 3.2)
-	_add_solid_ellipsoid(to_world_dry(Vector3(46.2, -0.4, -24.2)), Vector3(6.8, 2.1, 5.4), 1.6)
-	dry_caverns.append({"name": "THE OVERLOOK", "center": overlook_c, "radii": overlook_r})
-	# Dramatic flooded plunge shaft dropping from THE OVERLOOK straight down into the deep maze!
-	_add_chain(
-		[
-			to_world_dry(Vector3(43.2, -1.2, -31.0)),
-			to_world_dry(Vector3(40.5, -7.8, -28.0)),
-			to_world_dry(Vector3(38.0, -13.5, -21.0)),
-			vault_world,
-		],
-		[4.2, 3.3, 3.1, 4.0],
+		[Vector3(last_room_c.x, 1.4, last_room_c.z), Vector3(drop_mid.x, -4.5, drop_mid.z), plunge_target],
+		[3.6, 3.1, 4.0],
 		2.2
 	)
 

@@ -9,9 +9,11 @@ var sdf: CaveSDF
 var theme: CaveTheme
 var fish: CaveFish
 var crabs: CaveCrabs
+var birds: CaveBirds
 var cave_material: ShaderMaterial
 var water_material: ShaderMaterial
 var halocline_layers: Array[Dictionary] = []
+var _wall_torches: Array[Dictionary] = []
 var beacon_nodes: Array[Dictionary] = []
 var activated_beacons: int = 0
 
@@ -114,6 +116,7 @@ func build_world(seed_value: int = 1337) -> void:
 	_build_bio_flora(seed_value)
 	_build_underwater_corals(seed_value)
 	_build_amber_vault_deposits(seed_value)
+	_build_wall_torches(seed_value)
 	_build_cave_vegetation(seed_value)
 	_build_underwater_pebbles(seed_value)
 	_build_biome_lights()
@@ -137,6 +140,11 @@ func build_world(seed_value: int = 1337) -> void:
 	crabs.name = "CaveCrabs"
 	add_child(crabs)
 	crabs.build_all(sdf, seed_value)
+
+	birds = CaveBirds.new()
+	birds.name = "CaveBirds"
+	add_child(birds)
+	birds.build_all(sdf, seed_value)
 
 	var dt := Time.get_ticks_msec() - t0
 	print("Cenote Obscura cave built in %d ms (%d vertices)" % [dt, cave_mesh.surface_get_array_len(0)])
@@ -354,7 +362,6 @@ func _build_speleothems(seed_val: int) -> void:
 
 	var anchor_zones := [
 		{"c": Vector3(0.0, 4.0, 9.0), "r": 7.5, "n": 18, "up": true, "down": true},
-		{"c": sdf.to_world_dry(Vector3(22.0, 5.2, -5.0)), "r": 8.5, "n": 34, "up": true, "down": true},
 		{"c": sdf.air_bell_world, "r": 5.8, "n": 24, "up": true, "down": true},
 		{"c": sdf.column_world, "r": 11.5, "n": 40, "up": true, "down": true},
 		{"c": sdf.crystal_world + Vector3(0.0, 4.0, 0.0), "r": 11.0, "n": 34, "up": true, "down": true},
@@ -446,6 +453,22 @@ func _build_crystals(crystal_nrm: Texture2D, seed_val: int) -> void:
 	mat_aqua.set_shader_parameter("glow_color", Vector3(0.35, 0.94, 1.0))
 	mat_aqua.set_shader_parameter("emission_strength", 0.52)
 
+	var mat_quartz := ShaderMaterial.new()
+	mat_quartz.shader = load("res://shaders/crystal.gdshader") as Shader
+	mat_quartz.set_shader_parameter("crystal_normal", crystal_nrm)
+	mat_quartz.set_shader_parameter("base_color", Vector3(0.82, 0.88, 0.96))
+	mat_quartz.set_shader_parameter("glow_color", Vector3(0.90, 0.95, 1.0))
+	mat_quartz.set_shader_parameter("emission_strength", 0.36)
+
+	var mat_amber_c := ShaderMaterial.new()
+	mat_amber_c.shader = load("res://shaders/crystal.gdshader") as Shader
+	mat_amber_c.set_shader_parameter("crystal_normal", crystal_nrm)
+	mat_amber_c.set_shader_parameter("base_color", Vector3(0.94, 0.56, 0.20))
+	mat_amber_c.set_shader_parameter("glow_color", Vector3(1.0, 0.70, 0.28))
+	mat_amber_c.set_shader_parameter("emission_strength", 0.46)
+
+	var crys_mats := [mat_amethyst, mat_aqua, mat_quartz, mat_amber_c]
+
 	var meshes: Array[ArrayMesh] = []
 	for k in range(4):
 		meshes.append(PropMeshes.make_crystal_cluster(rng.randi_range(4, 6), rng.randf_range(0.85, 1.25), seed_val + 300 + k * 19))
@@ -454,32 +477,40 @@ func _build_crystals(crystal_nrm: Texture2D, seed_val: int) -> void:
 	container.name = "Crystals"
 	add_child(container)
 
-	# Rich formations filling the Crystal Cathedral walls, rim, and center island
-	var center := sdf.crystal_world + Vector3(0.0, 2.5, 0.0)
-	for i in range(44):
-		var dir := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.65, 0.65), rng.randf_range(-1.0, 1.0)).normalized()
-		var hit := sdf.ray_to_surface(center, dir, 16.0, 0.35)
-		if not hit["hit"]:
-			continue
-		var mi := MeshInstance3D.new()
-		mi.mesh = meshes[i % meshes.size()]
-		mi.material_override = mat_amethyst if rng.randf() < 0.68 else mat_aqua
-		mi.position = hit["pos"] - hit["normal"] * 0.16
-		mi.quaternion = Quaternion(Vector3.UP, hit["normal"]) * Quaternion(Vector3.UP, rng.randf_range(0.0, TAU))
-		var sc := rng.randf_range(0.62, 1.48)
-		mi.scale = Vector3(sc, sc * rng.randf_range(0.85, 1.35), sc)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		container.add_child(mi)
+	# Populate every seed-chosen crystal room (varies count, location, and palette per seed!)
+	var rooms: Array[Dictionary] = sdf.crystal_rooms if sdf.crystal_rooms.size() > 0 else [{"center": sdf.crystal_world + Vector3(0.0, 2.5, 0.0), "r": 12.2, "is_hero": true}]
+	for ri in range(rooms.size()):
+		var rm: Dictionary = rooms[ri]
+		var center: Vector3 = rm["center"]
+		var rr: float = rm["r"]
+		var primary_mat: ShaderMaterial = crys_mats[rng.randi() % crys_mats.size()]
+		var accent_mat: ShaderMaterial = crys_mats[rng.randi() % crys_mats.size()]
+		var cluster_cnt := rng.randi_range(16, 36)
+		for i in range(cluster_cnt):
+			var dir := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.65, 0.65), rng.randf_range(-1.0, 1.0)).normalized()
+			var hit := sdf.ray_to_surface(center, dir, rr + 4.5, 0.35)
+			if not hit["hit"]:
+				continue
+			var mi := MeshInstance3D.new()
+			mi.mesh = meshes[i % meshes.size()]
+			mi.material_override = primary_mat if rng.randf() < 0.72 else accent_mat
+			mi.position = hit["pos"] - hit["normal"] * 0.16
+			mi.quaternion = Quaternion(Vector3.UP, hit["normal"]) * Quaternion(Vector3.UP, rng.randf_range(0.0, TAU))
+			var sc := rng.randf_range(0.55, 1.42)
+			mi.scale = Vector3(sc, sc * rng.randf_range(0.85, 1.35), sc)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			container.add_child(mi)
 
-	# Signature hero spire on the central Crystal Island!
-	var island_hit := sdf.ray_to_surface(sdf.crystal_world + Vector3(0.0, 6.0, 0.0), Vector3.DOWN, 8.0, 0.2)
-	if island_hit["hit"]:
-		var hero := MeshInstance3D.new()
-		hero.mesh = PropMeshes.make_crystal_cluster(7, 1.55, seed_val + 999)
-		hero.material_override = mat_amethyst
-		hero.position = island_hit["pos"] - Vector3(0.0, 0.15, 0.0)
-		hero.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		container.add_child(hero)
+		# Optional hero crystal spire (NOT guaranteed on every seed or in the same room!)
+		if rm.get("is_hero", false):
+			var island_hit := sdf.ray_to_surface(center + Vector3(0.0, 3.5, 0.0), Vector3.DOWN, 12.0, 0.2)
+			if island_hit["hit"]:
+				var hero := MeshInstance3D.new()
+				hero.mesh = PropMeshes.make_crystal_cluster(rng.randi_range(5, 8), rng.randf_range(1.15, 1.75), seed_val + 999 + ri * 41)
+				hero.material_override = primary_mat
+				hero.position = island_hit["pos"] - Vector3(0.0, 0.15, 0.0)
+				hero.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				container.add_child(hero)
 
 
 func _build_bio_flora(seed_val: int) -> void:
@@ -562,6 +593,107 @@ func _build_amber_vault_deposits(seed_val: int) -> void:
 		container.add_child(mi)
 
 
+func _build_wall_torches(seed_val: int) -> void:
+	"""Occasional weathered wooden torches pinned to dry cave walls by previous explorers."""
+	_wall_torches.clear()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val + 9413
+
+	var mat_wood := StandardMaterial3D.new()
+	mat_wood.albedo_color = Color(0.24, 0.16, 0.10)
+	mat_wood.roughness = 0.90
+
+	var mat_iron := StandardMaterial3D.new()
+	mat_iron.albedo_color = Color(0.20, 0.22, 0.24)
+	mat_iron.metallic = 0.72
+	mat_iron.roughness = 0.48
+
+	var mat_flame := StandardMaterial3D.new()
+	mat_flame.albedo_color = Color(1.0, 0.72, 0.22)
+	mat_flame.emission_enabled = true
+	mat_flame.emission = Color(1.0, 0.56, 0.12)
+	mat_flame.emission_energy_multiplier = 6.5
+
+	var stick_mesh := CylinderMesh.new()
+	stick_mesh.top_radius = 0.036
+	stick_mesh.bottom_radius = 0.026
+	stick_mesh.height = 0.56
+
+	var ring_mesh := CylinderMesh.new()
+	ring_mesh.top_radius = 0.048
+	ring_mesh.bottom_radius = 0.048
+	ring_mesh.height = 0.06
+
+	var flame_mesh := SphereMesh.new()
+	flame_mesh.radius = 0.062
+	flame_mesh.height = 0.14
+
+	var container := Node3D.new()
+	container.name = "ExplorerWallTorches"
+	add_child(container)
+
+	for dc in sdf.dry_caverns:
+		if not dc.get("has_torches", false):
+			continue
+		var c: Vector3 = dc["center"]
+		var rr: float = maxf(dc["radii"].x, dc["radii"].z)
+		var count := rng.randi_range(1, 2)
+		for _i in range(count):
+			var ang := rng.randf_range(0.0, TAU)
+			var dir := Vector3(cos(ang), rng.randf_range(-0.18, 0.12), sin(ang)).normalized()
+			var origin := Vector3(c.x, maxf(c.y - 1.2, 3.0), c.z)
+			if sdf.evaluate(origin) >= -0.35:
+				origin = c
+			var hit := sdf.ray_to_surface(origin, dir, rr + 5.0, 0.3)
+			if not hit["hit"]:
+				continue
+			var hp: Vector3 = hit["pos"]
+			var hn: Vector3 = hit["normal"]
+			# Mount strictly on dry side walls above water!
+			if hp.y < CaveSDF.WATER_LEVEL + 0.9 or absf(hn.y) > 0.70:
+				continue
+
+			var root := Node3D.new()
+			root.position = hp + hn * 0.08
+			var h_nrm := Vector3(hn.x, 0.0, hn.z).normalized()
+			if h_nrm.length_squared() < 0.01:
+				h_nrm = Vector3.FORWARD
+			root.look_at_from_position(root.position, root.position + h_nrm, Vector3.UP)
+			container.add_child(root)
+
+			# Angled wooden torch shaft pinned out from the rock wall
+			var shaft := MeshInstance3D.new()
+			shaft.mesh = stick_mesh
+			shaft.material_override = mat_wood
+			shaft.position = Vector3(0.0, 0.08, -0.18)
+			shaft.rotation_degrees = Vector3(32.0, 0.0, 0.0)
+			root.add_child(shaft)
+
+			var collar := MeshInstance3D.new()
+			collar.mesh = ring_mesh
+			collar.material_override = mat_iron
+			collar.position = Vector3(0.0, -0.02, -0.06)
+			collar.rotation_degrees = Vector3(32.0, 0.0, 0.0)
+			root.add_child(collar)
+
+			var flame := MeshInstance3D.new()
+			flame.mesh = flame_mesh
+			flame.material_override = mat_flame
+			flame.position = Vector3(0.0, 0.34, -0.32)
+			root.add_child(flame)
+
+			var l := OmniLight3D.new()
+			l.light_color = Color(1.0, 0.62, 0.22)
+			l.light_energy = 1.85
+			l.omni_range = 11.5
+			l.omni_attenuation = 1.45
+			l.position = Vector3(0.0, 0.42, -0.36)
+			l.shadow_enabled = false
+			root.add_child(l)
+
+			_wall_torches.append({"light": l, "flame": flame, "base": 1.85, "phase": rng.randf_range(0.0, TAU)})
+
+
 func _build_cave_vegetation(seed_val: int) -> void:
 	"""Natural matte cave ferns/moss tufts in damp dry rooms and swaying kelp blades in select flooded rooms."""
 	var rng := RandomNumberGenerator.new()
@@ -594,7 +726,6 @@ func _build_cave_vegetation(seed_val: int) -> void:
 		var dry_zones := [
 			{"c": Vector3(0.0, 12.2, 26.8), "r": 7.5, "n": int(round(18.0 * dry_mult))}, # Outside clearing rim
 			{"c": Vector3(0.0, 3.6, 9.5), "r": 5.5, "n": int(round(14.0 * dry_mult))},   # Cenote dry alcove
-			{"c": sdf.to_world_dry(Vector3(22.5, 5.2, -5.0)), "r": 5.8, "n": int(round(16.0 * dry_mult))}, # Echoing Arch
 			{"c": sdf.air_bell_world, "r": 4.8, "n": int(round(10.0 * dry_mult))},       # Breathing Dome
 			{"c": sdf.crystal_world + Vector3(0.0, 3.0, 0.0), "r": 3.5, "n": int(round(8.0 * dry_mult))}, # Crystal Island
 		]
@@ -984,7 +1115,6 @@ func _build_cave_fireflies(seed_val: int) -> void:
 		{"c": Vector3(0.0, 12.6, 26.2), "r": 6.5, "n": 6},  # Outside clearing under auroras
 		{"c": sdf.entrance_mid, "r": 2.0, "n": 3},          # Spiraling entrance slope
 		{"c": Vector3(0.0, 3.2, 8.8), "r": 4.2, "n": 3},    # Cenote dry alcove
-		{"c": sdf.to_world_dry(Vector3(22.0, 5.5, -5.0)), "r": 5.8, "n": 4}, # Echoing Arch dry gallery
 		{"c": sdf.crystal_world + Vector3(0.0, 5.8, 0.0), "r": 6.5, "n": 4}, # Crystal Cathedral air dome
 	]
 	for dc in sdf.dry_caverns:
@@ -1096,6 +1226,15 @@ func _process(delta: float) -> void:
 		var glow := pow(maxf(wave, 0.0), 4.0) * 0.92
 		var col: Color = ff["col"]
 		(ff["mat"] as StandardMaterial3D).albedo_color = Color(col.r, col.g, col.b, glow)
+
+	# Flicker rare explorer wall-torches warmly
+	for wt in _wall_torches:
+		var ph: float = wt["phase"]
+		var base: float = wt["base"]
+		var flk := 0.84 + 0.16 * sin(_time * 8.2 + ph) * cos(_time * 13.7 + ph * 0.7)
+		(wt["light"] as OmniLight3D).light_energy = base * flk
+		var flm: Node3D = wt["flame"]
+		flm.scale = Vector3(1.0, 0.88 + 0.24 * flk, 1.0)
 
 	# Animate falling cave ceiling water drops
 	for d in _water_drops:
