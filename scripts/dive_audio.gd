@@ -53,6 +53,7 @@ var _lp_state2: float = 0.0
 var _drip_timer: float = 2.0
 var _bubble_timer: float = 2.2
 var _moan_timer: float = 10.0
+var _abyss_sfx_timer: float = 11.0
 var _breath_timer: float = 3.2
 var _heartbeat_timer: float = 1.0
 
@@ -138,6 +139,44 @@ func _process(delta: float) -> void:
 			"freq": lerpf(82.0, 44.0, depth_norm) if submerged else _rng.randf_range(78.0, 108.0),
 			"wet": 1.0,
 		})
+
+	# Rare deep-water horror calls: distant leviathan groan, muffled abyssal scream, booming thump!
+	if submerged and depth_norm > 0.28:
+		_abyss_sfx_timer -= delta
+		if _abyss_sfx_timer <= 0.0:
+			var intensity := clampf((depth_norm - 0.28) / 0.72, 0.0, 1.0)
+			_abyss_sfx_timer = lerpf(26.0, 11.5, intensity) + _rng.randf_range(-3.0, 6.0)
+			var pick := _rng.randi() % 3
+			if pick == 0:
+				# Distant colossal underwater monster groan/roar sweeping down into sub-bass
+				_voices.append({
+					"type": "leviathan",
+					"t": 0.0,
+					"dur": _rng.randf_range(4.6, 6.8),
+					"gain": lerpf(0.11, 0.21, intensity),
+					"freq": _rng.randf_range(68.0, 96.0),
+					"wet": 1.0,
+				})
+			elif pick == 1:
+				# Eerie muffled underwater scream / wail filtered deep behind tons of water
+				_voices.append({
+					"type": "muffled_scream",
+					"t": 0.0,
+					"dur": _rng.randf_range(2.8, 4.4),
+					"gain": lerpf(0.085, 0.165, intensity),
+					"freq": _rng.randf_range(340.0, 460.0),
+					"wet": 0.95,
+				})
+			else:
+				# Massive distant hull/cavern thump as if something huge moved in the dark
+				_voices.append({
+					"type": "abyss_thump",
+					"t": 0.0,
+					"dur": _rng.randf_range(2.2, 3.2),
+					"gain": lerpf(0.14, 0.26, intensity),
+					"freq": _rng.randf_range(54.0, 72.0),
+					"wet": 0.90,
+				})
 
 	# Soft, subtle scuba breathing (ONLY noticeable & urgent when low on O2 — never loud foreground hiss!)
 	if submerged:
@@ -403,6 +442,26 @@ func _process(delta: float) -> void:
 						var env := sin(p * PI) * sin(p * PI)
 						var pitch_slide := freq * (1.0 - 0.14 * sin(p * PI))
 						vs = (sin(vt * TAU * pitch_slide) * 0.72 + sin(vt * TAU * pitch_slide * 1.5) * 0.28) * env * gain
+					"leviathan":
+						# Colossal muffled deep-sea monster call with gravelly FM harmonic sweep
+						var env := sin(clampf(p * 3.2, 0.0, 1.0) * PI * 0.5) * pow(1.0 - p, 1.35)
+						var f_sw := freq * lerpf(1.0, 0.36, pow(p, 0.72)) * (1.0 + 0.04 * sin(vt * 11.5))
+						var fm := sin(vt * TAU * (f_sw * 0.51)) * (1.2 + 0.8 * sin(p * PI))
+						var body := sin(vt * TAU * f_sw + fm) * 0.55 + sin(vt * TAU * (f_sw * 0.5)) * 0.35 + sin(vt * TAU * (f_sw * 1.46)) * 0.18
+						vs = (body * 0.82 + _lp_state2 * 0.65) * env * gain
+					"muffled_scream":
+						# Distant underwater muffled human/creature wail: wavering falling cry damped by water
+						var env := sin(clampf(p * 5.0, 0.0, 1.0) * PI * 0.5) * pow(1.0 - p, 1.45)
+						var cry_f := freq * lerpf(1.0, 0.44, pow(p, 0.82)) * (1.0 + 0.055 * sin(vt * 19.0) + 0.028 * sin(vt * 7.2))
+						var formant := sin(vt * TAU * cry_f) * 0.52 + sin(vt * TAU * (cry_f * 1.98)) * 0.18 + sin(vt * TAU * (cry_f * 0.50)) * 0.30
+						# Soft damped watery hiss breathiness behind the muffled wail
+						var breath := _lp_state2 * 1.35 * sin(p * PI)
+						vs = (formant * 0.76 + breath * 0.24) * env * gain
+					"abyss_thump":
+						# Massive distant booming sub impact echoing off cavern walls
+						var env := sin(clampf(p * 18.0, 0.0, 1.0) * PI * 0.5) * exp(-p * 3.8)
+						var tf := freq * lerpf(1.0, 0.34, pow(p, 0.65))
+						vs = (sin(vt * TAU * tf) * 0.82 + sin(vt * TAU * (tf * 0.5)) * 0.40 + _lp_state2 * 0.45) * env * gain
 					"inhale":
 						var env := sin(p * PI) * (0.6 + 0.4 * p)
 						vs = (_lp_state2 * 0.95 + sin(vt * TAU * freq) * 0.05) * env * gain

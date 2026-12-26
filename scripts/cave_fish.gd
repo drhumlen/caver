@@ -2,12 +2,14 @@ class_name CaveFish
 extends Node3D
 ## Diverse underwater cave-fish ecosystems with organic sculpted bodies,
 ## undulating swim motion, and subtle shyness (mostly unbothered, gently drifting
-## aside if the diver swims very close). Zero self-emission — scales catch real light!
+## Deep-water habitats also host rare abyssal lanternfish that intermittently
+## glow softly in the dark (dark most of the time, pulsing briefly in the abyss).
 
 var player_pos: Vector3 = Vector3(0.0, 99.0, 0.0)
 
 var _time: float = 0.0
 var _fish: Array[Dictionary] = []
+var _glow_fish: Array[Dictionary] = [] # Subset of deep-water lanternfish that pulse bioluminescently
 var _sdf: CaveSDF
 
 
@@ -21,6 +23,7 @@ func build_all(sdf: CaveSDF, seed_val: int = 1337) -> void:
 	var mesh_minnow := PropMeshes.make_fish_mesh(0.19, 0.058, 0.026, 0.052, 0.042)
 	var mesh_darter := PropMeshes.make_fish_mesh(0.36, 0.115, 0.044, 0.110, 0.082)
 	var mesh_glide := PropMeshes.make_fish_mesh(0.62, 0.165, 0.052, 0.185, 0.130)
+	var mesh_lantern := PropMeshes.make_fish_mesh(0.42, 0.125, 0.040, 0.145, 0.095)
 
 	var mat_tetra := _scale_mat(Color(0.76, 0.88, 0.98), 0.14, 0.82)    # Silver Cave Tetra
 	var mat_minnow := _scale_mat(Color(0.92, 0.78, 0.62), 0.34, 0.18)   # Pale Amber Blindfish
@@ -42,13 +45,21 @@ func build_all(sdf: CaveSDF, seed_val: int = 1337) -> void:
 		# Amber Vault: mixed warm blind minnows & jade darters
 		{"c": sdf.vault_world + Vector3(0.0, -0.5, 0.0), "r": 4.2, "yr": 1.6, "n": 6, "mesh": mesh_minnow, "mat": mat_minnow, "spd": 0.66, "shy": 3.2, "wag": 6.8},
 		{"c": sdf.vault_world + Vector3(0.0, 1.2, 0.0), "r": 3.6, "yr": 1.2, "n": 4, "mesh": mesh_darter, "mat": mat_darter, "spd": 0.74, "shy": 3.8, "wag": 5.8},
-		# Deep Bio Grotto (-49m): rare silent Cobalt Glidefish cruising the abyss!
+		# Deep Bio Grotto (-49m): rare silent Cobalt Glidefish & pulsing deep-water Lanternfish!
 		{"c": sdf.bio_world + Vector3(0.0, 1.5, 0.0), "r": 6.2, "yr": 2.4, "n": 4, "mesh": mesh_glide, "mat": mat_glide, "spd": 0.56, "shy": 4.5, "wag": 4.2},
+		{"c": sdf.bio_world + Vector3(0.0, -1.2, 0.0), "r": 6.8, "yr": 2.8, "n": 5, "mesh": mesh_lantern, "mat": mat_glide, "spd": 0.48, "shy": 4.8, "wag": 4.8, "glow": true},
 	]
-	# Also populate colossal deep flooded cathedrals with serene fish!
+	# Also populate colossal deep flooded cathedrals with serene fish & rare glowing abyssal lanternfish!
 	for vc in sdf.vast_caverns:
 		habitats.append({"c": vc["center"], "r": vc["radii"].x * 0.52, "yr": 4.0, "n": 7, "mesh": mesh_glide, "mat": mat_glide, "spd": 0.52, "shy": 4.5, "wag": 4.0})
 		habitats.append({"c": vc["center"] + Vector3(0.0, -2.5, 0.0), "r": vc["radii"].x * 0.45, "yr": 3.0, "n": 8, "mesh": mesh_darter, "mat": mat_darter, "spd": 0.72, "shy": 3.8, "wag": 5.8})
+		habitats.append({"c": vc["center"] + Vector3(0.0, -3.2, 0.0), "r": vc["radii"].x * 0.58, "yr": 3.8, "n": 5, "mesh": mesh_lantern, "mat": mat_glide, "spd": 0.44, "shy": 5.0, "wag": 4.6, "glow": true})
+
+	var glow_palette := [
+		Color(0.10, 0.92, 0.96), # Electric Abyssal Cyan
+		Color(0.32, 0.62, 1.00), # Ghostly Deep Blue
+		Color(0.62, 0.36, 1.00), # Pale Phantom Violet
+	]
 
 	for h in habitats:
 		var home: Vector3 = h["c"]
@@ -70,7 +81,22 @@ func build_all(sdf: CaveSDF, seed_val: int = 1337) -> void:
 
 			var mi := MeshInstance3D.new()
 			mi.mesh = h["mesh"]
-			mi.material_override = h["mat"]
+			if h.get("glow", false):
+				var gcol: Color = glow_palette[rng.randi() % glow_palette.size()]
+				var gmat := _scale_mat(Color(0.14, 0.19, 0.28), 0.18, 0.65)
+				gmat.emission_enabled = true
+				gmat.emission = gcol
+				gmat.emission_energy_multiplier = 0.0
+				mi.material_override = gmat
+				_glow_fish.append({
+					"mat": gmat,
+					"col": gcol,
+					"phase": rng.randf_range(0.0, TAU),
+					"spd": rng.randf_range(0.45, 0.95),
+					"peak": rng.randf_range(2.0, 3.2),
+				})
+			else:
+				mi.material_override = h["mat"]
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var sc := rng.randf_range(0.78, 1.24)
 			mi.scale = Vector3(sc, sc, sc)
@@ -109,6 +135,12 @@ func _scale_mat(col: Color, rough: float, metal: float) -> StandardMaterial3D:
 func _process(delta: float) -> void:
 	_time += delta
 	var dt := minf(delta, 0.05)
+
+	# Intermittent bioluminescence on deep-water lanternfish: dark ~75% of the time, flaring softly briefly!
+	for gf in _glow_fish:
+		var w := sin(_time * float(gf["spd"]) + float(gf["phase"]))
+		var pulse := pow(maxf(w, 0.0), 6.0)
+		(gf["mat"] as StandardMaterial3D).emission_energy_multiplier = pulse * float(gf["peak"])
 
 	for f in _fish:
 		var pos: Vector3 = f["pos"]
