@@ -8,8 +8,8 @@ extends RefCounted
 
 const WATER_LEVEL: float = 0.0
 
-# World bounding box (meters) — wide enough for rotated/mirrored seeds + colossal deep air caverns!
-const BOUNDS_MIN := Vector3(-88.0, -84.0, -96.0)
+# World bounding box (meters) — expanded deep to -112m for ultra-deep hadal trenches & tight passages!
+const BOUNDS_MIN := Vector3(-88.0, -112.0, -96.0)
 const BOUNDS_MAX := Vector3(88.0, 28.0, 44.0)
 
 # Biome center points (shared with shaders/cave_rock.gdshader)
@@ -73,7 +73,7 @@ func _init(sv: int = 1337) -> void:
 	spiral_sign = -1.0 if (_layout_rng.randi() % 2 == 0) else 1.0
 	maze_yaw = _layout_rng.randf_range(-0.62, 0.62)
 	xz_scale = _layout_rng.randf_range(0.86, 1.14)
-	depth_scale = _layout_rng.randf_range(0.76, 1.18)
+	depth_scale = _layout_rng.randf_range(0.82, 1.32)
 	_cos_yaw = cos(maze_yaw)
 	_sin_yaw = sin(maze_yaw)
 
@@ -605,6 +605,26 @@ func _build_layout() -> void:
 		0.5
 	)
 	vast_caverns.append({"name": "THE ABYSSAL VAULT", "center": vault_deep_world, "radii": vault_deep_radii})
+
+	# === 13. ULTRA-DEEP HADAL TRENCH (-72m to -96m!) ===
+	# Tight, winding, claustrophobic descending shaft dropping from THE ABYSSAL VAULT floor!
+	var trench_start := vault_deep_world - Vector3(0.0, vault_deep_radii.y * 0.45, 0.0)
+	var trench_mid1 := trench_start + Vector3(_layout_rng.randf_range(-6.0, 6.0), -11.0 * depth_scale, _layout_rng.randf_range(-6.0, 6.0))
+	var trench_mid2 := trench_mid1 + Vector3(_layout_rng.randf_range(-8.0, 8.0), -10.5 * depth_scale, _layout_rng.randf_range(-7.0, 7.0))
+	var trench_end := trench_mid2 + Vector3(_layout_rng.randf_range(-7.0, 7.0), -6.5 * depth_scale, _layout_rng.randf_range(-7.0, 7.0))
+	trench_mid1.y = maxf(trench_mid1.y, BOUNDS_MIN.y + 18.0)
+	trench_mid2.y = maxf(trench_mid2.y, BOUNDS_MIN.y + 12.0)
+	trench_end.y = maxf(trench_end.y, BOUNDS_MIN.y + 8.0)
+	_add_chain([trench_start, trench_mid1, trench_mid2, trench_end], [2.95, 2.40, 2.38, 3.8], 1.65)
+	_add_chamber(trench_end, Vector3(6.8, 5.2, 6.2), 2.4)
+	# Second tight winding crevice branching off THE GREAT HOLLOW down deep!
+	var h_drop_start := hollow_world - Vector3(0.0, hollow_radii.y * 0.42, 0.0)
+	var h_drop_mid := h_drop_start + Vector3(_layout_rng.randf_range(-7.0, 7.0), -14.0 * depth_scale, _layout_rng.randf_range(-7.0, 7.0))
+	var h_drop_end := h_drop_mid + Vector3(_layout_rng.randf_range(-9.0, 9.0), -10.0 * depth_scale, _layout_rng.randf_range(-8.0, 8.0))
+	h_drop_mid.y = maxf(h_drop_mid.y, BOUNDS_MIN.y + 18.0)
+	h_drop_end.y = maxf(h_drop_end.y, BOUNDS_MIN.y + 10.0)
+	_add_chain([h_drop_start, h_drop_mid, h_drop_end], [2.85, 2.38, 3.6], 1.65)
+	_add_chamber(h_drop_end, Vector3(5.8, 4.4, 5.4), 2.2)
 
 	# === 5 RARE RED RESCUE FLARES (world-space transformed!) ===
 	flare_positions = [

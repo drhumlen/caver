@@ -390,7 +390,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _toggle_light() -> void:
-	lamp_on = not lamp_on
+	if not lamp_on or lamp_level == 0:
+		if lamp_level == 0:
+			lamp_level = 3
+		lamp_on = true
+	else:
+		lamp_on = false
 	var active_lvl := lamp_level if (lamp_on and headlamp_energy > 0.0) else 0
 	beam_mode = 0 if active_lvl == 0 else (2 if active_lvl >= 5 else 1)
 	diver.set_beam_level(active_lvl, is_submerged)
@@ -398,12 +403,14 @@ func _toggle_light() -> void:
 
 
 func _cycle_beam() -> void:
-	_step_lamp_level(1 if lamp_level < 5 else -4)
+	_step_lamp_level(1 if lamp_level < 5 else -5)
 
 
 func _step_lamp_level(dir: int) -> void:
-	lamp_level = clampi(lamp_level + dir, 1, 5)
-	if dir > 0 and not lamp_on and headlamp_energy > 0.0:
+	lamp_level = clampi(lamp_level + dir, 0, 5)
+	if lamp_level == 0:
+		lamp_on = false
+	elif dir > 0 and not lamp_on and headlamp_energy > 0.0:
 		lamp_on = true
 	var active_lvl := lamp_level if (lamp_on and headlamp_energy > 0.0) else 0
 	beam_mode = 0 if active_lvl == 0 else (2 if active_lvl >= 5 else 1)

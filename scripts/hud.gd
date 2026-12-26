@@ -418,7 +418,7 @@ func _draw_dive_hud() -> void:
 			"MOUSE / R-STICK   Look (Y-Inv: %s [I])" % ("ON" if _state.get("invert_y", true) else "OFF"),
 			"SPACE / C         Ascend / Dive",
 			"L1,R2,✕ / R1,L2,○ Ascend / Dive (Pad)",
-			"F / △ · ← / →     Lamp On/Off · 1-5",
+			"F / △ · ← / →     Lamp On/Off · 0-5",
 			"G / □ · WHL / C   Glowstick / Color",
 			"+ / - · ↑ / ↓     Zoom (to 1st-person)",
 			"V / R3            Sonar ping",
@@ -544,7 +544,7 @@ func _draw_depth_o_meter(s: Vector2, pad: float, elev: float, depth: float, max_
 	var top_y := 112.0
 	var bot_y := s.y - pad - 48.0
 	var gh := maxf(bot_y - top_y, 160.0)
-	var min_e := -56.0
+	var min_e := -100.0 if max_depth > 55.0 else -65.0
 	var max_e := 16.0
 
 	# Single razor-thin vertical 1px hairline spine
@@ -555,19 +555,20 @@ func _draw_depth_o_meter(s: Vector2, pad: float, elev: float, depth: float, max_
 	var ct := inverse_lerp(max_e, min_e, clamped_e)
 	var py := top_y + ct * gh
 
-	# Crisp horizontal tick marks every 5m, labels every 15m / key levels
-	var tick := 15
-	while tick >= -55:
+	# Crisp horizontal tick marks every 5m/10m, labels at clean intervals
+	var step := 10 if max_depth > 55.0 else 5
+	var tick := 10 if max_depth > 55.0 else 15
+	while tick >= int(min_e):
 		var t := inverse_lerp(max_e, min_e, float(tick))
 		var ty := top_y + t * gh
-		var major := (tick % 10 == 0 or tick == 15)
+		var major := (tick % 20 == 0 or tick == 0) if max_depth > 55.0 else (tick % 10 == 0 or tick == 15)
 		var w := 10.0 if major else 5.0
 		var col := C_CYAN if tick == 0 else (C_MUTED if major else C_FAINT)
 		_hud_layer.draw_line(Vector2(track_x - w, ty), Vector2(track_x, ty), col, 1.5 if tick == 0 else 1.0)
 		if major and absf(ty - py) > 15.0:
 			var lbl := "0" if tick == 0 else "%d" % tick
 			_t(Vector2(track_x - w - _w(lbl, 9) - 5.0, ty + 3.0), lbl, 9, col)
-		tick -= 5
+		tick -= step
 
 	# Tiny max-depth coral tick
 	if max_depth > 0.5:

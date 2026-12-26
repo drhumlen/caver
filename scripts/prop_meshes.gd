@@ -359,6 +359,121 @@ static func make_fish_mesh(length: float = 0.28, height: float = 0.085, width: f
 	return st.commit()
 
 
+static func make_crab_mesh(size: float = 0.24) -> ArrayMesh:
+	"""Sculpted little organic cave crab: rounded shell carapace, 6 splayed legs, 2 curved pincers."""
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	# Helper closure via simple local inline logic using Sphere/Box-free lofted carapace:
+	var rx := size * 0.52
+	var ry := size * 0.22
+	var rz := size * 0.42
+	var rings := 4
+	var segs := 10
+	for ri in range(rings):
+		var t0 := float(ri) / float(rings)
+		var t1 := float(ri + 1) / float(rings)
+		var e0 := lerpf(-0.35, 1.0, t0) * PI * 0.5
+		var e1 := lerpf(-0.35, 1.0, t1) * PI * 0.5
+		for si in range(segs):
+			var a0 := (float(si) / float(segs)) * TAU
+			var a1 := (float(si + 1) / float(segs)) * TAU
+			var p00 := Vector3(cos(a0) * cos(e0) * rx, sin(e0) * ry + ry * 0.65, sin(a0) * cos(e0) * rz)
+			var p01 := Vector3(cos(a1) * cos(e0) * rx, sin(e0) * ry + ry * 0.65, sin(a1) * cos(e0) * rz)
+			var p10 := Vector3(cos(a0) * cos(e1) * rx, sin(e1) * ry + ry * 0.65, sin(a0) * cos(e1) * rz)
+			var p11 := Vector3(cos(a1) * cos(e1) * rx, sin(e1) * ry + ry * 0.65, sin(a1) * cos(e1) * rz)
+			st.add_vertex(p00); st.add_vertex(p10); st.add_vertex(p11)
+			st.add_vertex(p00); st.add_vertex(p11); st.add_vertex(p01)
+
+	# 6 splayed walking legs (3 per side, angled downward onto rock floor)
+	for side in [-1.0, 1.0]:
+		for li in range(3):
+			var z_off := (float(li) - 1.0) * size * 0.24
+			var root := Vector3(side * rx * 0.85, ry * 0.55, z_off)
+			var knee := Vector3(side * (rx + size * 0.34), ry * 0.82, z_off * 1.15)
+			var tip := Vector3(side * (rx + size * 0.56), -size * 0.04, z_off * 1.38)
+			var w := size * 0.045
+			# Upper leg segment ribbon
+			st.add_vertex(root + Vector3(0.0, 0.0, -w)); st.add_vertex(knee + Vector3(0.0, 0.0, -w)); st.add_vertex(knee + Vector3(0.0, 0.0, w))
+			st.add_vertex(root + Vector3(0.0, 0.0, -w)); st.add_vertex(knee + Vector3(0.0, 0.0, w)); st.add_vertex(root + Vector3(0.0, 0.0, w))
+			# Lower leg segment ribbon
+			st.add_vertex(knee + Vector3(0.0, 0.0, -w * 0.8)); st.add_vertex(tip); st.add_vertex(knee + Vector3(0.0, 0.0, w * 0.8))
+
+		# Forward curved pincer claw
+		var pr := Vector3(side * rx * 0.62, ry * 0.55, -rz * 0.82)
+		var pm := Vector3(side * rx * 0.92, ry * 0.62, -rz * 1.48)
+		var pt := Vector3(side * rx * 0.45, ry * 0.52, -rz * 1.88)
+		var cw := size * 0.075
+		st.add_vertex(pr + Vector3(0.0, cw, 0.0)); st.add_vertex(pm + Vector3(0.0, cw * 0.9, 0.0)); st.add_vertex(pm - Vector3(0.0, cw * 0.9, 0.0))
+		st.add_vertex(pr + Vector3(0.0, cw, 0.0)); st.add_vertex(pm - Vector3(0.0, cw * 0.9, 0.0)); st.add_vertex(pr - Vector3(0.0, cw, 0.0))
+		st.add_vertex(pm + Vector3(0.0, cw * 1.15, 0.0)); st.add_vertex(pt); st.add_vertex(pm - Vector3(0.0, cw * 0.95, 0.0))
+
+	st.generate_normals()
+	return st.commit()
+
+
+static func make_fern_cluster(seed_val: int = 1, blades: int = 7, height: float = 0.65) -> ArrayMesh:
+	"""Natural arching dry-cave fern/moss tuft made of curved tapering frond blades."""
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	for i in range(blades):
+		var ang := (float(i) / float(blades)) * TAU + rng.randf_range(-0.28, 0.28)
+		var dir := Vector3(cos(ang), 0.0, sin(ang))
+		var side := Vector3(-sin(ang), 0.0, cos(ang))
+		var h := height * rng.randf_range(0.68, 1.25)
+		var reach := h * rng.randf_range(0.65, 1.05)
+		var w_base := rng.randf_range(0.055, 0.095)
+		var segs := 4
+		for s in range(segs):
+			var t0 := float(s) / float(segs)
+			var t1 := float(s + 1) / float(segs)
+			var p0 := dir * (reach * t0) + Vector3.UP * (h * sin(t0 * PI * 0.68))
+			var p1 := dir * (reach * t1) + Vector3.UP * (h * sin(t1 * PI * 0.68))
+			var w0 := w_base * sin((1.0 - t0 * 0.92) * PI * 0.5)
+			var w1 := w_base * (1.0 - t1)
+			st.add_vertex(p0 - side * w0); st.add_vertex(p0 + side * w0); st.add_vertex(p1 + side * w1)
+			st.add_vertex(p0 - side * w0); st.add_vertex(p1 + side * w1); st.add_vertex(p1 - side * w1)
+
+	st.generate_normals()
+	return st.commit()
+
+
+static func make_kelp_blade(seed_val: int = 1, height: float = 1.6) -> ArrayMesh:
+	"""Slender wavy underwater kelp / seagrass cluster rooted cleanly to submerged rock."""
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var strands := rng.randi_range(3, 5)
+	for b in range(strands):
+		var ox := rng.randf_range(-0.14, 0.14)
+		var oz := rng.randf_range(-0.14, 0.14)
+		var ang := rng.randf_range(0.0, TAU)
+		var side := Vector3(-sin(ang), 0.0, cos(ang))
+		var h := height * rng.randf_range(0.62, 1.32)
+		var wb := rng.randf_range(0.032, 0.058)
+		var ph := rng.randf_range(0.0, TAU)
+		var segs := 6
+		for s in range(segs):
+			var t0 := float(s) / float(segs)
+			var t1 := float(s + 1) / float(segs)
+			var sway0 := Vector3(sin(t0 * 4.2 + ph) * 0.14 * t0, 0.0, cos(t0 * 3.6 + ph) * 0.10 * t0)
+			var sway1 := Vector3(sin(t1 * 4.2 + ph) * 0.14 * t1, 0.0, cos(t1 * 3.6 + ph) * 0.10 * t1)
+			var p0 := Vector3(ox, t0 * h, oz) + sway0
+			var p1 := Vector3(ox, t1 * h, oz) + sway1
+			var w0 := wb * (1.0 - t0 * 0.65)
+			var w1 := wb * (1.0 - t1 * 0.85)
+			st.add_vertex(p0 - side * w0); st.add_vertex(p0 + side * w0); st.add_vertex(p1 + side * w1)
+			st.add_vertex(p0 - side * w0); st.add_vertex(p1 + side * w1); st.add_vertex(p1 - side * w1)
+
+	st.generate_normals()
+	return st.commit()
+
+
 static func make_soft_dot_texture(size: int = 64, hardness: float = 0.25) -> GradientTexture2D:
 	"""Smooth circular radial-falloff sprite texture so particles look round & silky, never square."""
 	var grad := Gradient.new()

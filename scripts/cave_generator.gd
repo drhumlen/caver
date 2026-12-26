@@ -8,6 +8,7 @@ signal beacon_activated(count: int, total: int, beacon_name: String)
 var sdf: CaveSDF
 var theme: CaveTheme
 var fish: CaveFish
+var crabs: CaveCrabs
 var cave_material: ShaderMaterial
 var water_material: ShaderMaterial
 var beacon_nodes: Array[Dictionary] = []
@@ -111,6 +112,7 @@ func build_world(seed_value: int = 1337) -> void:
 	_build_bio_flora(seed_value)
 	_build_underwater_corals(seed_value)
 	_build_amber_vault_deposits(seed_value)
+	_build_cave_vegetation(seed_value)
 	_build_underwater_pebbles(seed_value)
 	_build_biome_lights()
 	_build_ambient_particles()
@@ -128,6 +130,11 @@ func build_world(seed_value: int = 1337) -> void:
 	fish.name = "CaveFish"
 	add_child(fish)
 	fish.build_all(sdf, seed_value)
+
+	crabs = CaveCrabs.new()
+	crabs.name = "CaveCrabs"
+	add_child(crabs)
+	crabs.build_all(sdf, seed_value)
 
 	var dt := Time.get_ticks_msec() - t0
 	print("Cenote Obscura cave built in %d ms (%d vertices)" % [dt, cave_mesh.surface_get_array_len(0)])
@@ -503,6 +510,103 @@ func _build_amber_vault_deposits(seed_val: int) -> void:
 		mi.scale = Vector3(sc, sc, sc)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		container.add_child(mi)
+
+
+func _build_cave_vegetation(seed_val: int) -> void:
+	"""Natural matte cave ferns/moss tufts in damp dry rooms and swaying kelp blades in select flooded rooms."""
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val + 6101
+
+	# Zero self-emission: matte organic greens that respond strictly to real light!
+	var fern_mat := StandardMaterial3D.new()
+	fern_mat.albedo_color = Color(0.14, 0.28, 0.11) if theme.moss_amount > 0.3 else Color(0.20, 0.26, 0.14)
+	fern_mat.roughness = 0.88
+	fern_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	var kelp_mat := StandardMaterial3D.new()
+	kelp_mat.albedo_color = Color(0.10, 0.24, 0.14) if theme.water_clarity > 0.5 else Color(0.16, 0.22, 0.11)
+	kelp_mat.roughness = 0.72
+	kelp_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	var fern_meshes: Array[ArrayMesh] = []
+	var kelp_meshes: Array[ArrayMesh] = []
+	for k in range(3):
+		fern_meshes.append(PropMeshes.make_fern_cluster(seed_val + 6200 + k * 17, 7, rng.randf_range(0.45, 0.78)))
+		kelp_meshes.append(PropMeshes.make_kelp_blade(seed_val + 6300 + k * 23, rng.randf_range(1.1, 2.2)))
+
+	var container := Node3D.new()
+	container.name = "CaveVegetation"
+	add_child(container)
+
+	# 1. Dry-room fern & moss tufts (skipped when snow-covered!)
+	if theme.snow_amount < 0.35:
+		var dry_mult := 1.45 if theme.moss_amount > 0.7 else 0.75
+		var dry_zones := [
+			{"c": Vector3(0.0, 12.2, 26.8), "r": 7.5, "n": int(round(18.0 * dry_mult))}, # Outside clearing rim
+			{"c": Vector3(0.0, 3.6, 9.5), "r": 5.5, "n": int(round(14.0 * dry_mult))},   # Cenote dry alcove
+			{"c": sdf.to_world_dry(Vector3(22.5, 5.2, -5.0)), "r": 5.8, "n": int(round(16.0 * dry_mult))}, # Echoing Arch
+			{"c": sdf.air_bell_world, "r": 4.8, "n": int(round(10.0 * dry_mult))},       # Breathing Dome
+			{"c": sdf.crystal_world + Vector3(0.0, 3.0, 0.0), "r": 3.5, "n": int(round(8.0 * dry_mult))}, # Crystal Island
+		]
+		for z in dry_zones:
+			var c: Vector3 = z["c"]
+			var rad: float = z["r"]
+			for _i in range(z["n"]):
+				var p := c + Vector3(rng.randf_range(-rad, rad), rng.randf_range(-1.5, 2.0), rng.randf_range(-rad, rad))
+				if sdf.evaluate(p) >= -0.25:
+					continue
+				var hit := sdf.ray_to_surface(p, Vector3.DOWN, 10.0, 0.25)
+				if not hit["hit"]:
+					continue
+				var hp: Vector3 = hit["pos"]
+				var hn: Vector3 = hit["normal"]
+				if hp.y < CaveSDF.WATER_LEVEL + 0.15 or hn.y < 0.60:
+					continue
+				# Keep spawn spot clear
+				if Vector2(hp.x - CaveSDF.SPAWN_POS.x, hp.z - CaveSDF.SPAWN_POS.z).length() < 2.2 and hp.y > 7.0:
+					continue
+				var mi := MeshInstance3D.new()
+				mi.mesh = fern_meshes[rng.randi() % fern_meshes.size()]
+				mi.material_override = fern_mat
+				mi.position = hp - hn * 0.04
+				mi.quaternion = Quaternion(Vector3.UP, hn) * Quaternion(Vector3.UP, rng.randf_range(0.0, TAU))
+				var sc := rng.randf_range(0.75, 1.45)
+				mi.scale = Vector3(sc, sc, sc)
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				container.add_child(mi)
+
+	# 2. Underwater kelp & seagrass blades in select submerged chambers
+	var wet_zones := [
+		{"c": Vector3(0.0, -3.5, 0.0), "r": 8.5, "n": 22},                             # Cenote pool
+		{"c": sdf.to_world(Vector3(-12.5, -6.5, -11.5)), "r": 5.0, "n": 10},           # West Siphon
+		{"c": sdf.column_world, "r": 9.0, "n": 18},                                    # Sunken Column Hall
+		{"c": sdf.crystal_world + Vector3(0.0, -6.5, 0.0), "r": 7.5, "n": 14},         # Crystal Cathedral basin
+	]
+	for vc in sdf.vast_caverns:
+		wet_zones.append({"c": vc["center"] - Vector3(0.0, vc["radii"].y * 0.25, 0.0), "r": vc["radii"].x * 0.60, "n": 20})
+	for z in wet_zones:
+		var c: Vector3 = z["c"]
+		var rad: float = z["r"]
+		for _i in range(z["n"]):
+			var p := c + Vector3(rng.randf_range(-rad, rad), rng.randf_range(-1.5, 2.0), rng.randf_range(-rad, rad))
+			if sdf.evaluate(p) >= -0.25:
+				continue
+			var hit := sdf.ray_to_surface(p, Vector3.DOWN, 14.0, 0.3)
+			if not hit["hit"]:
+				continue
+			var hp: Vector3 = hit["pos"]
+			var hn: Vector3 = hit["normal"]
+			if hp.y > CaveSDF.WATER_LEVEL - 0.55 or hn.y < 0.55:
+				continue
+			var mi := MeshInstance3D.new()
+			mi.mesh = kelp_meshes[rng.randi() % kelp_meshes.size()]
+			mi.material_override = kelp_mat
+			mi.position = hp - hn * 0.06
+			mi.quaternion = Quaternion(Vector3.UP, hn) * Quaternion(Vector3.UP, rng.randf_range(0.0, TAU))
+			var sc := rng.randf_range(0.70, 1.55)
+			mi.scale = Vector3(sc, sc * rng.randf_range(0.85, 1.35), sc)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			container.add_child(mi)
 
 
 func _build_underwater_pebbles(seed_val: int) -> void:

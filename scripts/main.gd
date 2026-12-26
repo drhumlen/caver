@@ -263,6 +263,8 @@ func _process(delta: float) -> void:
 	_audio.in_squeeze = (-_cave.sdf.evaluate(_player.global_position)) < 1.55
 	if _cave.fish:
 		_cave.fish.player_pos = _player.global_position
+	if _cave.crabs:
+		_cave.crabs.player_pos = _player.global_position
 
 	var target_fog_col: Color
 	var target_fog_dens: float
