@@ -16,23 +16,32 @@ Start beneath a starlit aurora sky, descend a claustrophobic spiral tunnel throu
 |---|---|
 | ![Echoing Arch crystal chamber illuminated by headlamp and flares](docs/crystal_chamber.png) | ![Deep underwater exploration inside The Great Hollow](docs/screenshot.png) |
 
+| Crimson Ironstone (`--seed=6`) | Jade Thermal (`--seed=7`) |
+|---|---|
+| ![Crimson Ironstone cave biome with copper and gold mineral veins](docs/biome_crimson_ironstone.png) | ![Jade Thermal cave biome with malachite ripple bands](docs/biome_jade_thermal.png) |
+
+| Violet Geode (`--seed=8`) | Abyssal Lanternfish & Deep Waters |
+|---|---|
+| ![Violet Geode cave biome with sparkling amethyst prism facets](docs/biome_violet_geode.png) | ![Pulsing bioluminescent lanternfish in pitch-dark Great Hollow](docs/deep_glow_fish.png) |
+
 ## Features
 
 - **Procedural Seeded Caves** — Every seed reshapes the entire 3D cavern layout: spiral direction, yaw, width, depth scaling (down past `-100 m`), side tunnels, dry entrance chamber chains (`2–4` rooms), and massive flooded cathedrals (*The Great Hollow* and *The Abyssal Vault*).
-- **6 Distinct Biomes** — *Glacial Fracture*, *Lush Cenote*, *Silt Labyrinth*, *Obsidian Mirror*, *Slate Cavern*, and *Amber Caldera*, each with unique rock dressing, ice/snow/moss, water clarity, fog, and aurora sky palettes.
+- **10 Distinct Biomes** — *Glacial Fracture*, *Lush Cenote*, *Silt Labyrinth*, *Obsidian Mirror*, *Slate Cavern*, *Amber Caldera*, *Crimson Ironstone*, *Jade Thermal*, *Violet Geode*, and *Opal Trench*, each with unique rock dressing, light-reactive shimmering mineral patterns, water clarity, fog, and aurora sky palettes. Switch sites live at the outside **Survey Post**!
 - **Pitch-Dark Lighting & Resource Management** —
   - **Headlamp (`0–5`):** Off, `L1 RED` night-vision/stealth, dim-to-high white beams, and `L5 FLOOD`, all drawing from a rechargeable battery.
   - **Tiered Glowsticks / Flares:** Cycle 4 distinct sizes and light powers with `L1/R1` (or Mouse Wheel / `C`):
-    - **Blue (`XL`, 3 max):** Huge cavern-flooding flare (`36 m` range, refills only on rescue).
+    - **Blue (`XL`, 3 max):** Ultra-bright shimmering blue-white cavern-flooding flare (`44 m` range, refills only on rescue).
     - **Cyan (`L`, 8 max):** Bright turquoise area marker (`22 m` range).
     - **Amber (`M`, 14 max):** Balanced warm cave light (`13.5 m` range).
-    - **Pink (`S`, 28 max):** Tiny fast-replenishing trail breadcrumb (`6.2 m` range).
+    - **Pink (`S`, 28 max):** Tiny near-hovering slow-sinking trail breadcrumb (`6.5 m` range).
+  - **Diegetic Expedition Camp:** Choose your scuba rig difficulty (*Explorer*, *Diver*, or *Abyssal*) and refill all flares on the dry Cenote Ledge right before your first dive.
   - **Environmental Storytelling:** Flickering realistic wooden torches with rising sparks, weathered expedition signs, closed mountain/pine horizons, and light-reactive horror chalk warnings & doodles across cave walls.
 - **Atmospheric Diving Simulation** —
-  - Hydrostatic O2 pressure gauge that depletes faster with depth (blue → green → amber → red).
+  - Hydrostatic O2 pressure gauge that depletes faster with depth (blue → green → amber → red), paired with a headlamp energy meter directly underneath.
   - Drift currents, slow negative buoyancy, provoked silt-outs near limestone floors, shimmering mid-water haloclines, and swirling seabed sand/pebbles.
-  - Ambient cave life: sculpted cave fish (*Silver Cave Tetra*, *Pale Amber Blindfish*, *Jade Reef Darter*, *Cobalt Glidefish*), skittish cave crabs, ferns, swaying kelp, fireflies, and gliding cave birds.
-- **Depth-Reactive Audio** — Subtle rhythmic minor-Dorian ambient score that deepens with pressure, clean scuba bubble audio, and gentle cavern echo.
+  - Ambient cave life: sculpted cave fish (*Silver Cave Tetra*, *Pale Amber Blindfish*, *Jade Reef Darter*, *Cobalt Glidefish*, and pulsing bioluminescent *Abyssal Lanternfish*), skittish cave crabs, ferns, swaying kelp, fireflies, and gliding cave birds.
+- **Depth-Reactive Audio & Deep-Water Horror** — Rhythmic minor-Dorian ambient score that drops deep into sub-bass with depth and **accelerates tempo as oxygen runs low**, clean dry scuba bubbles, and rare muffled deep-water monster calls.
 - **Camera Flexibility** — Smooth `SpringArm3D` third-person camera that zooms all the way into **1st-person**.
 - **Minimalist Dive HUD** — Flat editorial O2 pressure bar, right-edge hairline Depth-O-Meter, sonar distance readout, headlamp battery strip, and corner key legend.
 
