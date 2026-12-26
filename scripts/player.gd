@@ -11,6 +11,9 @@ signal respawned()
 signal splash_occurred(entering_water: bool)
 signal sonar_triggered(origin: Vector3)
 signal tool_event(kind: String)
+signal site_cycle_requested()
+signal gear_changed(rig_name: String, rig_desc: String)
+signal flares_refilled()
 
 const WALK_SPEED: float = 4.8
 const SPRINT_SPEED: float = 7.0
@@ -44,6 +47,17 @@ const GLOW_TYPES := [
 	{"name": "AMBER", "tag": "M", "col": Color(1.0, 0.62, 0.16), "max": 14, "radius": 0.034, "length": 0.25, "energy": 4.8, "range": 13.5, "emit": 5.0, "regen": 7.5, "shimmer": 0.06, "w_grav": 0.12, "w_damp": 3.0, "hover": false},
 	{"name": "PINK", "tag": "S", "col": Color(1.0, 0.34, 0.72), "max": 28, "radius": 0.023, "length": 0.16, "energy": 2.1, "range": 6.5, "emit": 4.0, "regen": 3.2, "shimmer": 0.05, "w_grav": 0.012, "w_damp": 5.4, "hover": true},
 ]
+# Scuba rig difficulty presets equippable inside the cenote entrance ledge before diving!
+const RIG_PRESETS := [
+	{"id": 0, "name": "EXPLORER", "desc": "EXTRA O2 · LONG BATTERY · +FLARES", "o2": 478.0, "drain_mul": 0.65, "silt_mul": 0.60, "caps": [4, 10, 16, 32]},
+	{"id": 1, "name": "DIVER", "desc": "BALANCED STANDARD RIG", "o2": 330.0, "drain_mul": 1.00, "silt_mul": 1.00, "caps": [3, 8, 14, 28]},
+	{"id": 2, "name": "ABYSSAL", "desc": "SLIM TANK · LESS O2 · SCARCE FLARES", "o2": 224.0, "drain_mul": 1.45, "silt_mul": 1.50, "caps": [1, 4, 8, 18]},
+]
+var rig_id: int = 1
+var rig_max_oxygen: float = MAX_OXYGEN
+var rig_lamp_drain_mul: float = 1.0
+var rig_silt_mul: float = 1.0
+var glow_caps: Array[int] = [3, 8, 14, 28]
 var glow_counts: Array[int] = [3, 8, 14, 28]
 var _glow_regen_timers: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var active_glow_color_idx: int = 1 # Start on bright Cyan; L1/R1 flips to Blue XL / Amber M / Pink S!
@@ -465,16 +479,77 @@ func _cycle_glow_color(dir: int) -> void:
 	glowsticks_left = glow_counts[active_glow_color_idx]
 
 
+func apply_rig(new_rig_id: int) -> void:
+	rig_id = clampi(new_rig_id, 0, RIG_PRESETS.size() - 1)
+	var p: Dictionary = RIG_PRESETS[rig_id]
+	rig_max_oxygen = float(p["o2"])
+	rig_lamp_drain_mul = float(p["drain_mul"])
+	rig_silt_mul = float(p["silt_mul"])
+	var caps_raw: Array = p["caps"]
+	for i in range(4):
+		glow_caps[i] = int(caps_raw[i])
+		glow_counts[i] = glow_caps[i]
+	glowsticks_left = glow_counts[active_glow_color_idx]
+	oxygen = rig_max_oxygen
+	headlamp_energy = MAX_HEADLAMP_ENERGY
+	if diver:
+		diver.set_rig_visual(rig_id)
+		diver.update_oxygen_visual(1.0)
+	tool_event.emit("refill")
+	gear_changed.emit(p["name"], p["desc"])
+
+
+func refill_flares() -> void:
+	for i in range(4):
+		glow_counts[i] = glow_caps[i]
+	glowsticks_left = glow_counts[active_glow_color_idx]
+	headlamp_energy = MAX_HEADLAMP_ENERGY
+	tool_event.emit("refill")
+	flares_refilled.emit()
+
+
+func reset_for_site(cave: CaveGenerator, rescue: RescueMission) -> void:
+	_cave = cave
+	_rescue = rescue
+	max_depth_reached = 0.0
+	silt_level = 0.0
+	ambient_murk = 0.0
+	oxygen = rig_max_oxygen
+	headlamp_energy = MAX_HEADLAMP_ENERGY
+	for i in range(4):
+		glow_counts[i] = glow_caps[i]
+	glowsticks_left = glow_counts[active_glow_color_idx]
+	is_submerged = false
+	velocity = Vector3.ZERO
+	_blackout = 0.0
+	_sonar_active = false
+	_sonar_hint_timer = 0.0
+	_sonar_cooldown = 0.0
+
+
 func _try_interact() -> void:
 	if _rescue and _rescue.try_rescue(global_position):
 		# Emergency buddy-air transfer refills O2, headlamp battery & all flare tiers (incl. rare Blue XL)!
-		oxygen = MAX_OXYGEN
+		oxygen = rig_max_oxygen
 		headlamp_energy = MAX_HEADLAMP_ENERGY
-		for gi in range(GLOW_TYPES.size()):
-			glow_counts[gi] = int(GLOW_TYPES[gi]["max"])
+		for gi in range(4):
+			glow_counts[gi] = glow_caps[gi]
 		glowsticks_left = glow_counts[active_glow_color_idx]
 		tool_event.emit("rescue")
 		return
+	if _cave and _cave.dressing:
+		var dr := _cave.dressing
+		if dr.survey_post_pos != Vector3.ZERO and global_position.distance_to(dr.survey_post_pos) < 3.4:
+			tool_event.emit("light")
+			site_cycle_requested.emit()
+			return
+		if dr.flare_crate_pos != Vector3.ZERO and global_position.distance_to(dr.flare_crate_pos) < 2.8:
+			refill_flares()
+			return
+		for gs in dr.gear_stations:
+			if global_position.distance_to(gs["pos"]) < 2.2:
+				apply_rig(int(gs["id"]))
+				return
 	var bname := _cave.try_activate_beacon(global_position)
 	if bname != "":
 		tool_event.emit("beacon")
@@ -561,7 +636,7 @@ func _physics_process(delta: float) -> void:
 	# Per-tier regeneration (BLUE XL stays rare with 0 regen; PINK trails replenish steadily!)
 	for gi in range(GLOW_TYPES.size()):
 		var regen_t: float = float(GLOW_TYPES[gi]["regen"])
-		var max_c: int = int(GLOW_TYPES[gi]["max"])
+		var max_c: int = glow_caps[gi]
 		if regen_t > 0.0 and glow_counts[gi] < max_c:
 			_glow_regen_timers[gi] += delta
 			var interval := regen_t * (1.0 if not is_submerged else 1.35)
@@ -573,10 +648,10 @@ func _physics_process(delta: float) -> void:
 					active_glow_color_idx = gi
 	glowsticks_left = glow_counts[active_glow_color_idx]
 
-	# Headlamp energy resource drain (1=red very slow -> 5=flood fast); recharges at surface air!
+	# Headlamp energy resource drain (scaled by equipped rig!); recharges at surface air!
 	if is_submerged:
 		if lamp_on and headlamp_energy > 0.0:
-			headlamp_energy = maxf(0.0, headlamp_energy - float(LAMP_DRAIN[lamp_level]) * delta)
+			headlamp_energy = maxf(0.0, headlamp_energy - float(LAMP_DRAIN[lamp_level]) * rig_lamp_drain_mul * delta)
 			if headlamp_energy <= 0.0:
 				beam_mode = 0
 				diver.set_beam_level(0, is_submerged)
@@ -727,7 +802,7 @@ func _physics_process(delta: float) -> void:
 			var provoke := clampf((spd - 0.7) / 5.0, 0.22, 1.5) * (1.85 if sprinting else 1.0)
 			if zone_murk > 0.05:
 				provoke *= 1.55
-			silt_level = minf(1.0, silt_level + provoke * 0.30 * delta)
+			silt_level = minf(1.0, silt_level + provoke * 0.30 * rig_silt_mul * delta)
 			_silt.emitting = true
 		else:
 			# Calm hovering slowly lets silt settle back down!
@@ -794,8 +869,8 @@ func _physics_process(delta: float) -> void:
 		ambient_murk = lerpf(ambient_murk, 0.0, clampf(delta * 3.0, 0.0, 1.0))
 		silt_level = maxf(0.0, silt_level - 0.28 * delta)
 
-		if oxygen < MAX_OXYGEN:
-			oxygen = minf(MAX_OXYGEN, oxygen + 76.0 * delta)
+		if oxygen < rig_max_oxygen:
+			oxygen = minf(rig_max_oxygen, oxygen + 76.0 * delta)
 			if not _refill_sfx_done:
 				_refill_sfx_done = true
 				tool_event.emit("refill")
@@ -819,7 +894,7 @@ func _physics_process(delta: float) -> void:
 				gs.apply_torque_impulse(Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * 0.06)
 
 	# Animate articulated diver character + diegetic O2 tank bar + deep headlamp flicker!
-	var o2_pct := oxygen / MAX_OXYGEN
+	var o2_pct := oxygen / rig_max_oxygen
 	var cur_depth := maxf(CaveSDF.WATER_LEVEL - global_position.y, 0.0)
 	diver.update_oxygen_visual(o2_pct)
 	if diver.update_headlamp_stress(delta, cur_depth, is_submerged):
@@ -836,7 +911,7 @@ func _physics_process(delta: float) -> void:
 		if _blackout >= 1.0:
 			global_position = _spawn_pos
 			velocity = Vector3.ZERO
-			oxygen = MAX_OXYGEN
+			oxygen = rig_max_oxygen
 			is_submerged = false
 			_blackout = 0.0
 			reset_camera_for_play()
@@ -908,7 +983,20 @@ func _physics_process(delta: float) -> void:
 		else:
 			can_interact = true
 			interact_label = "RESCUE DIVER  ·  E / TOUCHPAD"
-	elif not nearest.is_empty() and nearest["dist"] < 3.8:
+	elif _cave and _cave.dressing and _cave.dressing.survey_post_pos != Vector3.ZERO and global_position.distance_to(_cave.dressing.survey_post_pos) < 3.4:
+		can_interact = true
+		interact_label = "SITE %d · %s  ·  E / TOUCHPAD NEXT SITE" % [_cave.sdf.seed_value, _cave.theme.display_name]
+	elif _cave and _cave.dressing and _cave.dressing.flare_crate_pos != Vector3.ZERO and global_position.distance_to(_cave.dressing.flare_crate_pos) < 2.8:
+		can_interact = true
+		interact_label = "REFILL ALL FLARES & BATTERY  ·  E / TOUCHPAD"
+	elif _cave and _cave.dressing:
+		for gs in _cave.dressing.gear_stations:
+			if global_position.distance_to(gs["pos"]) < 2.2:
+				var gid: int = int(gs["id"])
+				can_interact = true
+				interact_label = ("%s RIG (EQUIPPED)" % gs["name"]) if gid == rig_id else ("EQUIP %s RIG  ·  E / TOUCHPAD" % gs["name"])
+				break
+	if not can_interact and not nearest.is_empty() and nearest["dist"] < 3.8:
 		# Auto-activate survey beacons on close touch (< 2.2m) so controllers never get stuck
 		if nearest["dist"] < 2.2:
 			_try_interact()

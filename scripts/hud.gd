@@ -582,13 +582,14 @@ func _draw_dive_hud() -> void:
 		var sw := _w(s_txt, 11)
 		_t(Vector2(cx - sw * 0.5, hb_y - 26.0), s_txt, 11, s_col)
 
-	# 8. Interact prompt (minimal bracketed flat callout under reticle)
+	# 8. Interact prompt (minimal dark-backed flat callout cleanly above reticle area)
 	if _state["can_interact"]:
 		var il: String = _state["interact_label"]
 		var iw := _w(il, 12)
-		var iy := cy + 44.0
-		_t(Vector2(cx - iw * 0.5, iy), il, 12, C_IVORY)
-		_hud_layer.draw_line(Vector2(cx - iw * 0.5, iy + 5.0), Vector2(cx + iw * 0.5, iy + 5.0), Color(0.92, 0.96, 0.98, 0.45), 1.0)
+		var iy := cy - 68.0
+		_hud_layer.draw_rect(Rect2(cx - iw * 0.5 - 12.0, iy - 14.0, iw + 24.0, 22.0), Color(0.01, 0.025, 0.04, 0.72))
+		_hud_layer.draw_line(Vector2(cx - iw * 0.5 - 12.0, iy + 8.0), Vector2(cx + iw * 0.5 + 12.0, iy + 8.0), Color(0.28, 0.96, 0.88, 0.65), 1.2)
+		_t(Vector2(cx - iw * 0.5, iy + 1.0), il, 12, C_IVORY)
 
 	# 9. Toast notification (flat typography fading cleanly below mission line)
 	if _toast_timer > 0.0 and _toast_text != "":

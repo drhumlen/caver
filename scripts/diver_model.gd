@@ -46,6 +46,9 @@ var _lamp_base_lens: float = 7.0
 var _lamp_base_color: Color = Color(0.92, 0.97, 1.0)
 var _lamp_mode_cur: int = 3
 var _is_fp: bool = false
+var _twin_tanks_node: Node3D
+var _single_tank_node: Node3D
+var _tank_mat: StandardMaterial3D
 var _flicker_t: float = 0.0
 var _flicker_dip: float = 1.0
 var _next_flicker_in: float = 4.5
@@ -171,19 +174,35 @@ func _build_character() -> void:
 	# Small backup canister torch clipped under left shoulder D-ring
 	_mesh(_chest_pivot, _cyl(0.024, 0.022, 0.16, 10), mat_dark_metal, Vector3(-0.18, 0.12, -0.155), Vector3(72.0, -10.0, 0.0))
 
-	# === TWINSET CAVE-DIVING SCUBA TANKS ===
+	# === TWINSET / SINGLE CAVE-DIVING SCUBA TANKS (swappable by equipped rig!) ===
+	_tank_mat = mat_tank
+	_twin_tanks_node = Node3D.new()
+	_twin_tanks_node.name = "TwinTanks"
+	_chest_pivot.add_child(_twin_tanks_node)
 	for sx: float in [-1.0, 1.0]:
 		var tx: float = sx * 0.098
-		_mesh(_chest_pivot, _capsule(0.088, 0.50, 14), mat_tank, Vector3(tx, 0.12, 0.27))
+		_mesh(_twin_tanks_node, _capsule(0.088, 0.50, 14), mat_tank, Vector3(tx, 0.12, 0.27))
 		# Tank clamping steel bands
-		_mesh(_chest_pivot, _cyl(0.093, 0.093, 0.038, 14), mat_tank_band, Vector3(tx, 0.24, 0.27))
-		_mesh(_chest_pivot, _cyl(0.093, 0.093, 0.038, 14), mat_tank_band, Vector3(tx, -0.02, 0.27))
+		_mesh(_twin_tanks_node, _cyl(0.093, 0.093, 0.038, 14), mat_tank_band, Vector3(tx, 0.24, 0.27))
+		_mesh(_twin_tanks_node, _cyl(0.093, 0.093, 0.038, 14), mat_tank_band, Vector3(tx, -0.02, 0.27))
 		# Valve post & rubber knob
-		_mesh(_chest_pivot, _cyl(0.024, 0.032, 0.11, 10), mat_steel, Vector3(tx, 0.39, 0.27))
-		_mesh(_chest_pivot, _cyl(0.022, 0.022, 0.03, 10), mat_hose, Vector3(tx + sx * 0.04, 0.42, 0.27), Vector3(0.0, 0.0, 90.0))
+		_mesh(_twin_tanks_node, _cyl(0.024, 0.032, 0.11, 10), mat_steel, Vector3(tx, 0.39, 0.27))
+		_mesh(_twin_tanks_node, _cyl(0.022, 0.022, 0.03, 10), mat_hose, Vector3(tx + sx * 0.04, 0.42, 0.27), Vector3(0.0, 0.0, 90.0))
 	# Chrome isolation manifold bridging twin tanks
-	_mesh(_chest_pivot, _cyl(0.020, 0.020, 0.22, 10), mat_steel, Vector3(0.0, 0.40, 0.27), Vector3(0.0, 0.0, 90.0))
-	_mesh(_chest_pivot, _cyl(0.026, 0.026, 0.032, 10), mat_hose, Vector3(0.0, 0.44, 0.27))
+	_mesh(_twin_tanks_node, _cyl(0.020, 0.020, 0.22, 10), mat_steel, Vector3(0.0, 0.40, 0.27), Vector3(0.0, 0.0, 90.0))
+	_mesh(_twin_tanks_node, _cyl(0.026, 0.026, 0.032, 10), mat_hose, Vector3(0.0, 0.44, 0.27))
+
+	# Sleek slim charcoal single center tank (used for ABYSSAL difficulty rig!)
+	_single_tank_node = Node3D.new()
+	_single_tank_node.name = "SingleTank"
+	_single_tank_node.visible = false
+	_chest_pivot.add_child(_single_tank_node)
+	var mat_abyss := _mat(Color(0.18, 0.20, 0.23), 0.56, 0.18)
+	_mesh(_single_tank_node, _capsule(0.076, 0.44, 14), mat_abyss, Vector3(0.0, 0.13, 0.25))
+	_mesh(_single_tank_node, _cyl(0.081, 0.081, 0.036, 14), mat_tank_band, Vector3(0.0, 0.23, 0.25))
+	_mesh(_single_tank_node, _cyl(0.081, 0.081, 0.036, 14), mat_tank_band, Vector3(0.0, 0.01, 0.25))
+	_mesh(_single_tank_node, _cyl(0.022, 0.030, 0.10, 10), mat_steel, Vector3(0.0, 0.37, 0.25))
+
 	# Subtle curved air hose from right manifold over shoulder to regulator
 	_mesh(_chest_pivot, _cyl(0.014, 0.014, 0.42, 8), mat_hose, Vector3(0.15, 0.38, 0.08), Vector3(84.0, 22.0, 0.0))
 	_mesh(_chest_pivot, _cyl(0.014, 0.014, 0.36, 8), mat_hose, Vector3(-0.14, 0.32, 0.06), Vector3(72.0, -18.0, 0.0))
@@ -540,6 +559,24 @@ func update_headlamp_stress(delta: float, depth_m: float, submerged: bool) -> bo
 		var cm := beam_cone.material_override as ShaderMaterial
 		cm.set_shader_parameter("intensity", base_cone * _flicker_dip)
 	return _lamp_just_cut
+
+
+func set_rig_visual(rig_id: int) -> void:
+	"""Visually swaps tank rig on diver's back: 0=Explorer (teal twin), 1=Diver (yellow twin), 2=Abyssal (slim single)."""
+	if not _twin_tanks_node or not _single_tank_node:
+		return
+	if rig_id == 2:
+		_twin_tanks_node.visible = false
+		_single_tank_node.visible = true
+	else:
+		_twin_tanks_node.visible = true
+		_single_tank_node.visible = false
+		if rig_id == 0:
+			_tank_mat.albedo_color = Color(0.22, 0.72, 0.78)
+			_twin_tanks_node.scale = Vector3(1.10, 1.05, 1.08)
+		else:
+			_tank_mat.albedo_color = Color(0.86, 0.62, 0.14)
+			_twin_tanks_node.scale = Vector3.ONE
 
 
 static func oxygen_color(pct: float) -> Color:

@@ -10,6 +10,12 @@ var _sdf: CaveSDF
 var _theme: CaveTheme
 var _rng: RandomNumberGenerator
 
+# Interactive world-space anchors queried by DiverPlayer
+var survey_post_pos: Vector3 = Vector3.ZERO
+var _survey_face_mat: StandardMaterial3D
+var gear_stations: Array[Dictionary] = [] # [{id, name, desc, pos}]
+var flare_crate_pos: Vector3 = Vector3.ZERO
+
 # Hand-scratched stroke font for eerie chalk graffiti & weathered wooden signs.
 # Each glyph is an array of polylines in normalized [0..1] x [0..1] (y=0 top, y=1 bottom).
 const GLYPHS := {
@@ -68,6 +74,8 @@ func build_all(sdf: CaveSDF, theme: CaveTheme, seed_val: int) -> void:
 
 	_build_outside_backdrop()
 	_build_entrance_staging()
+	_build_survey_post(seed_val)
+	_build_dive_gear_camp()
 	_build_wall_chalk()
 
 
@@ -604,6 +612,279 @@ func _make_sign_texture(tw: int, th: int, lines: Array, ink_col: Color, warn_ico
 				_draw_dot(img, nx, ny, 4.0, Color(0.08, 0.08, 0.09, 0.95))
 
 	return ImageTexture.create_from_image(img)
+
+
+# ==============================================================================
+# 2B. OUTSIDE WEATHERED SURVEY POST (SEED / SITE SELECTOR)
+# ==============================================================================
+func _build_survey_post(seed_val: int) -> void:
+	"""Interactive weathered timber compass post in the clearing displaying the current dive site."""
+	var s := _sdf.spiral_sign
+	var p := _snap_to_floor(Vector3(4.8 * s, 11.2, 27.4))
+	survey_post_pos = p
+
+	var mat_wood := StandardMaterial3D.new()
+	mat_wood.albedo_color = Color(0.24, 0.16, 0.10)
+	mat_wood.roughness = 0.92
+	var mat_brass := StandardMaterial3D.new()
+	mat_brass.albedo_color = Color(0.68, 0.54, 0.28)
+	mat_brass.metallic = 0.78
+	mat_brass.roughness = 0.36
+	var mat_dial := StandardMaterial3D.new()
+	mat_dial.albedo_color = Color(0.14, 0.92, 0.78)
+	mat_dial.emission_enabled = true
+	mat_dial.emission = Color(0.10, 0.72, 0.62)
+	mat_dial.emission_energy_multiplier = 1.6
+
+	var node := Node3D.new()
+	node.name = "SurveyPost"
+	node.position = p
+	node.rotation.y = -0.35 * s
+	add_child(node)
+
+	var post_m := CylinderMesh.new()
+	post_m.top_radius = 0.068
+	post_m.bottom_radius = 0.088
+	post_m.height = 1.48
+	var post := MeshInstance3D.new()
+	post.mesh = post_m
+	post.material_override = mat_wood
+	post.position.y = 0.72
+	node.add_child(post)
+
+	# Small brass surveyor compass cap on top
+	var rim_m := CylinderMesh.new()
+	rim_m.top_radius = 0.13
+	rim_m.bottom_radius = 0.11
+	rim_m.height = 0.07
+	var rim := MeshInstance3D.new()
+	rim.mesh = rim_m
+	rim.material_override = mat_brass
+	rim.position.y = 1.48
+	node.add_child(rim)
+
+	var dial_m := CylinderMesh.new()
+	dial_m.top_radius = 0.095
+	dial_m.bottom_radius = 0.095
+	dial_m.height = 0.02
+	var dial := MeshInstance3D.new()
+	dial.mesh = dial_m
+	dial.material_override = mat_dial
+	dial.position.y = 1.52
+	node.add_child(dial)
+
+	# Site name plate hanging on the post facing the spawn clearing
+	var plank := _make_plank_mesh(1.16, 0.52, 0.05)
+	var board := MeshInstance3D.new()
+	board.mesh = plank
+	board.material_override = mat_wood
+	board.position = Vector3(0.0, 1.12, 0.075)
+	node.add_child(board)
+
+	_survey_face_mat = StandardMaterial3D.new()
+	_survey_face_mat.roughness = 0.90
+	_survey_face_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	update_survey_plate(seed_val, _theme.display_name)
+	var face := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(1.10, 0.46)
+	face.mesh = qm
+	face.material_override = _survey_face_mat
+	face.position = Vector3(0.0, 1.12, 0.105)
+	node.add_child(face)
+
+
+func update_survey_plate(seed_val: int, biome_name: String) -> void:
+	if not _survey_face_mat:
+		return
+	var tex := _make_sign_texture(
+		512, 214,
+		["SITE %d" % seed_val, biome_name, "E  NEXT SITE"],
+		Color(0.32, 0.96, 0.84),
+		false
+	)
+	_survey_face_mat.albedo_texture = tex
+
+
+# ==============================================================================
+# 2C. INSIDE CENOTE LEDGE: GEAR RACK (DIFFICULTY) & FLARE REFILL CRATE
+# ==============================================================================
+func _build_dive_gear_camp() -> void:
+	"""Base-camp staging on the dry cenote ledge right before your first dive: 3 scuba rigs + flare refill crate."""
+	gear_stations.clear()
+	var s := _sdf.spiral_sign
+	var camp := Node3D.new()
+	camp.name = "CenoteGearCamp"
+	add_child(camp)
+
+	var mat_wood := StandardMaterial3D.new()
+	mat_wood.albedo_color = Color(0.24, 0.16, 0.10)
+	mat_wood.roughness = 0.92
+	var mat_iron := StandardMaterial3D.new()
+	mat_iron.albedo_color = Color(0.18, 0.20, 0.22)
+	mat_iron.metallic = 0.72
+	mat_iron.roughness = 0.46
+
+	# Subtle warm campfire torch neatly between the rig rack and the open flare crate!
+	var camp_torch_p := _snap_to_floor(Vector3(0.55 * s, 3.8, 10.9))
+	var ct_node := Node3D.new()
+	ct_node.position = camp_torch_p
+	camp.add_child(ct_node)
+	var ct_pole := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.045; cm.bottom_radius = 0.062; cm.height = 1.65
+	ct_pole.mesh = cm
+	ct_pole.material_override = mat_wood
+	ct_pole.position.y = 0.78
+	ct_node.add_child(ct_pole)
+	var flame_sh := load("res://shaders/torch_flame.gdshader") as Shader
+	var spark_tx := PropMeshes.make_soft_dot_texture(16, 0.18)
+	var ct_fl := make_realistic_flame(flame_sh, spark_tx, Vector2(0.30, 0.50), _rng.randf_range(0.0, 50.0), 2.5, true)
+	ct_fl.position.y = 1.64
+	ct_node.add_child(ct_fl)
+	var ct_l := OmniLight3D.new()
+	ct_l.light_color = Color(1.0, 0.58, 0.20)
+	ct_l.light_energy = 2.8
+	ct_l.omni_range = 12.5
+	ct_l.position.y = 1.92
+	ct_node.add_child(ct_l)
+	_torches.append({"light": ct_l, "flame": ct_fl, "base": 2.8, "phase": _rng.randf_range(0.0, TAU)})
+
+	# 3 Physical Scuba Rig Stands (difficulty selector!) arranged along the dry rock shelf overlooking the water
+	var rigs := [
+		{"id": 0, "name": "EXPLORER", "desc": "Twin Cyan · Extra O2 & Flares", "col": Color(0.22, 0.72, 0.78), "twin": true, "ox": -3.1 * s, "oz": 10.6},
+		{"id": 1, "name": "DIVER", "desc": "Standard Yellow · Balanced", "col": Color(0.86, 0.62, 0.14), "twin": true, "ox": -1.7 * s, "oz": 10.1},
+		{"id": 2, "name": "ABYSSAL", "desc": "Single Slim · Less O2 & Scarce Flares", "col": Color(0.20, 0.22, 0.26), "twin": false, "ox": -0.3 * s, "oz": 9.8},
+	]
+	for rc in rigs:
+		var rp := _snap_to_floor(Vector3(float(rc["ox"]), 4.0, float(rc["oz"])))
+		gear_stations.append({
+			"id": int(rc["id"]),
+			"name": rc["name"],
+			"desc": rc["desc"],
+			"pos": rp,
+		})
+		var rn := Node3D.new()
+		rn.position = rp
+		rn.rotation.y = 0.35 * s
+		camp.add_child(rn)
+
+		# Wooden stand cradle (two posts + crossbar, zero BoxMesh)
+		for sx: float in [-0.24, 0.24]:
+			var st_m := CylinderMesh.new()
+			st_m.top_radius = 0.028; st_m.bottom_radius = 0.036; st_m.height = 0.88
+			var st := MeshInstance3D.new()
+			st.mesh = st_m
+			st.material_override = mat_wood
+			st.position = Vector3(sx, 0.42, 0.0)
+			rn.add_child(st)
+		var bar := MeshInstance3D.new()
+		var bm := CylinderMesh.new()
+		bm.top_radius = 0.024; bm.bottom_radius = 0.024; bm.height = 0.56
+		bar.mesh = bm
+		bar.material_override = mat_wood
+		bar.position = Vector3(0.0, 0.72, 0.0)
+		bar.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+		rn.add_child(bar)
+
+		# Physical scuba tank(s) matching the diver model!
+		var tmat := StandardMaterial3D.new()
+		tmat.albedo_color = rc["col"]
+		tmat.roughness = 0.46
+		tmat.metallic = 0.16
+		var txs: Array = [-0.105, 0.105] if bool(rc["twin"]) else [0.0]
+		for tx in txs:
+			var tm := CapsuleMesh.new()
+			tm.radius = 0.088 if bool(rc["twin"]) else 0.076
+			tm.height = 0.54 if bool(rc["twin"]) else 0.48
+			var t := MeshInstance3D.new()
+			t.mesh = tm
+			t.material_override = tmat
+			t.position = Vector3(float(tx), 0.56, 0.08)
+			rn.add_child(t)
+			var vm := CylinderMesh.new()
+			vm.top_radius = 0.024; vm.bottom_radius = 0.030; vm.height = 0.09
+			var v := MeshInstance3D.new()
+			v.mesh = vm
+			v.material_override = mat_iron
+			v.position = Vector3(float(tx), 0.86, 0.08)
+			rn.add_child(v)
+
+		# Compact label plaque in front of the rig stand
+		var pl := _make_plank_mesh(0.76, 0.28, 0.03)
+		var pb := MeshInstance3D.new()
+		pb.mesh = pl
+		pb.material_override = mat_wood
+		pb.position = Vector3(0.0, 0.22, 0.22)
+		pb.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+		rn.add_child(pb)
+		var ptex := _make_sign_texture(384, 140, [rc["name"]], Color(0.95, 0.90, 0.78) if int(rc["id"]) != 2 else Color(1.0, 0.40, 0.34), false)
+		var pmat := StandardMaterial3D.new()
+		pmat.albedo_texture = ptex
+		pmat.roughness = 0.92
+		var pface := MeshInstance3D.new()
+		var pq := QuadMesh.new()
+		pq.size = Vector2(0.72, 0.24)
+		pface.mesh = pq
+		pface.material_override = pmat
+		pface.position = Vector3(0.0, 0.228, 0.242)
+		pface.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+		rn.add_child(pface)
+
+	# Open Flare Supply Crate right beside the rig rack (press E / Touchpad to refill ALL tiers incl. Blue XL!)
+	var cp := _snap_to_floor(Vector3(1.15 * s, 4.0, 9.6))
+	flare_crate_pos = cp
+	var crate := Node3D.new()
+	crate.position = cp
+	crate.rotation.y = -0.22 * s
+	camp.add_child(crate)
+
+	# Crafted open wooden supply tray using _make_plank_mesh (zero BoxMesh)
+	var floor_p := MeshInstance3D.new()
+	floor_p.mesh = _make_plank_mesh(0.92, 0.06, 0.56)
+	floor_p.material_override = mat_wood
+	floor_p.position.y = 0.08
+	crate.add_child(floor_p)
+	for sz: float in [-0.26, 0.26]:
+		var wall := MeshInstance3D.new()
+		wall.mesh = _make_plank_mesh(0.92, 0.26, 0.05)
+		wall.material_override = mat_wood
+		wall.position = Vector3(0.0, 0.20, sz)
+		crate.add_child(wall)
+	for sx: float in [-0.44, 0.44]:
+		var end_w := MeshInstance3D.new()
+		end_w.mesh = _make_plank_mesh(0.05, 0.26, 0.56)
+		end_w.material_override = mat_wood
+		end_w.position = Vector3(sx, 0.20, 0.0)
+		crate.add_child(end_w)
+
+	# Real glowing miniature flare bundle resting inside the crate (all 4 tiers visible!)
+	var sample_defs := [
+		{"col": Color(0.62, 0.82, 1.0), "r": 0.050, "h": 0.40, "x": -0.28, "e": 5.5},
+		{"col": Color(0.14, 1.0, 0.80), "r": 0.042, "h": 0.34, "x": -0.10, "e": 4.5},
+		{"col": Color(1.0, 0.62, 0.16), "r": 0.034, "h": 0.26, "x": 0.08, "e": 3.5},
+		{"col": Color(1.0, 0.34, 0.72), "r": 0.025, "h": 0.18, "x": 0.24, "e": 3.0},
+	]
+	for sd in sample_defs:
+		var gm := CylinderMesh.new()
+		gm.top_radius = float(sd["r"]); gm.bottom_radius = float(sd["r"]); gm.height = float(sd["h"])
+		var gmat := StandardMaterial3D.new()
+		gmat.albedo_color = sd["col"]
+		gmat.emission_enabled = true
+		gmat.emission = sd["col"]
+		gmat.emission_energy_multiplier = float(sd["e"])
+		var gmi := MeshInstance3D.new()
+		gmi.mesh = gm
+		gmi.material_override = gmat
+		gmi.position = Vector3(float(sd["x"]), 0.26, 0.0)
+		gmi.rotation_degrees = Vector3(16.0, 0.0, _rng.randf_range(-12.0, 12.0))
+		crate.add_child(gmi)
+	var cl := OmniLight3D.new()
+	cl.light_color = Color(0.55, 0.88, 1.0)
+	cl.light_energy = 1.6
+	cl.omni_range = 4.6
+	cl.position.y = 0.52
+	crate.add_child(cl)
 
 
 # ==============================================================================

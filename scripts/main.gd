@@ -5,6 +5,9 @@ extends Node3D
 
 @export var cave_seed: int = 1337
 
+const SURVEY_SITES := [1337, 4242, 7, 2026, 88, 99] # Slate, Glacial, Lush, Silt, Obsidian, Amber
+var _site_idx: int = 0
+
 var _world_env: WorldEnvironment
 var _env: Environment
 var _sun: DirectionalLight3D
@@ -97,6 +100,9 @@ func _ready() -> void:
 	_player.splash_occurred.connect(_on_splash)
 	_player.sonar_triggered.connect(_on_sonar)
 	_player.tool_event.connect(_on_tool_event)
+	_player.site_cycle_requested.connect(_on_site_cycle_requested)
+	_player.gear_changed.connect(_on_gear_changed)
+	_player.flares_refilled.connect(_on_flares_refilled)
 	_player.respawned.connect(_on_respawned)
 
 	# Drop a starter cyan glowstick right beside the player OUTSIDE the cave entrance
@@ -259,7 +265,7 @@ func _process(delta: float) -> void:
 	_audio.submerged = sub
 	_audio.depth_norm = depth_norm
 	_audio.pressure_bar = 1.0 + maxf(CaveSDF.WATER_LEVEL - cam_y, 0.0) * 0.1
-	_audio.oxygen_pct = _player.oxygen / DiverPlayer.MAX_OXYGEN
+	_audio.oxygen_pct = _player.oxygen / _player.rig_max_oxygen
 	_audio.in_squeeze = (-_cave.sdf.evaluate(_player.global_position)) < 1.55
 	if _cave.fish:
 		_cave.fish.player_pos = _player.global_position
@@ -343,3 +349,58 @@ func _on_mission_complete(elapsed_sec: float, max_depth: float) -> void:
 	var mins := int(floor(elapsed_sec / 60.0))
 	var secs := int(floor(fmod(elapsed_sec, 60.0)))
 	_hud.show_toast("RESCUE COMPLETE!  TIME %02d:%02d  •  MAX DEPTH -%.1fm" % [mins, secs, max_depth], Color(0.35, 1.0, 0.76), 10.0)
+
+
+func _on_gear_changed(rig_name: String, rig_desc: String) -> void:
+	_hud.show_toast("%s RIG EQUIPPED  •  %s" % [rig_name, rig_desc], Color(0.28, 0.96, 0.88), 4.2)
+
+
+func _on_flares_refilled() -> void:
+	_hud.show_toast("FLARES & HEADLAMP BATTERY REFILLED", Color(0.45, 0.92, 1.0), 3.4)
+
+
+func _on_site_cycle_requested() -> void:
+	_site_idx = (_site_idx + 1) % (SURVEY_SITES.size() + 1)
+	var new_seed: int
+	if _site_idx < SURVEY_SITES.size():
+		new_seed = SURVEY_SITES[_site_idx]
+	else:
+		var rng := RandomNumberGenerator.new()
+		rng.randomize()
+		new_seed = int(rng.randi() & 0x7fffffff)
+	_switch_site(new_seed)
+
+
+func _switch_site(new_seed: int) -> void:
+	cave_seed = new_seed
+	print("Switching to dive site seed: %d" % cave_seed)
+	if _cave:
+		_cave.queue_free()
+	if _rescue:
+		_rescue.queue_free()
+	# Remove any previously dropped glowsticks from old site
+	for gs in get_tree().get_nodes_in_group("glowsticks"):
+		gs.queue_free()
+
+	_cave = CaveGenerator.new()
+	_cave.name = "CaveGenerator"
+	add_child(_cave)
+	_cave.build_world(cave_seed)
+	_cave.beacon_activated.connect(_on_beacon_activated)
+	_apply_theme_environment(_cave.theme)
+	_fx_mat.set_shader_parameter("tint_shallow", _cave.theme.fx_shallow)
+	_fx_mat.set_shader_parameter("tint_mid", _cave.theme.fx_mid)
+	_fx_mat.set_shader_parameter("tint_deep", _cave.theme.fx_deep)
+	_fx_mat.set_shader_parameter("silt_tint_fx", _cave.theme.fx_silt)
+
+	_rescue = RescueMission.new()
+	_rescue.name = "RescueMission"
+	add_child(_rescue)
+	_rescue.build_mission(_cave.sdf)
+	_rescue.survivor_rescued.connect(_on_survivor_rescued)
+	_rescue.mission_complete.connect(_on_mission_complete)
+
+	_player.reset_for_site(_cave, _rescue)
+	_player.global_position = CaveSDF.SPAWN_POS + Vector3(1.6 * _cave.sdf.spiral_sign, 0.2, 0.0)
+	_hud.set_seed_label(cave_seed, _cave.theme.display_name)
+	_hud.show_toast("SITE %d  •  %s" % [cave_seed, _cave.theme.display_name], Color(0.32, 0.96, 0.84), 4.5)
