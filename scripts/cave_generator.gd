@@ -66,6 +66,12 @@ func build_world(seed_value: int = 1337) -> void:
 	cave_material.set_shader_parameter("snow_amount", theme.snow_amount)
 	cave_material.set_shader_parameter("ice_amount", theme.ice_amount)
 	cave_material.set_shader_parameter("silt_tint", theme.silt_tint)
+	cave_material.set_shader_parameter("shimmer_pattern", theme.shimmer_pattern)
+	cave_material.set_shader_parameter("shimmer_strength", theme.shimmer_strength)
+	cave_material.set_shader_parameter("shimmer_color_a", theme.shimmer_color_a)
+	cave_material.set_shader_parameter("shimmer_color_b", theme.shimmer_color_b)
+	cave_material.set_shader_parameter("shimmer_scale", theme.shimmer_scale)
+	cave_material.set_shader_parameter("shimmer_seed", theme.shimmer_seed)
 
 	# 3. Generate organic cave mesh via Smooth Surface Nets
 	var cave_mesh := CaveMesher.build_cave_mesh(sdf, 1.38, 8)

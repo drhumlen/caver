@@ -6,7 +6,7 @@ extends Node3D
 ## Default 0 picks a fresh random seed every launch; pass --seed=<id> to pin one.
 @export var cave_seed: int = 0
 
-const SURVEY_SITES := [1337, 4242, 7, 2026, 88, 99] # Slate, Glacial, Lush, Silt, Obsidian, Amber
+const SURVEY_SITES := [1337, 6, 7, 8, 9, 4242, 1, 2, 3, 5] # All 10 biome archetypes!
 var _site_idx: int = 0
 
 var _world_env: WorldEnvironment

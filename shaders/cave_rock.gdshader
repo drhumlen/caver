@@ -19,6 +19,14 @@ uniform float snow_amount = 0.0;
 uniform float ice_amount = 0.0;
 uniform vec3 silt_tint : source_color = vec3(0.42, 0.40, 0.33);
 
+// Light-reactive colorized shimmer patterns (ZERO self-glow — only visible under real light!)
+uniform int shimmer_pattern = 0; // 0=ripples, 1=ore veins, 2=prism facets, 3=opal strata
+uniform float shimmer_strength = 0.0;
+uniform vec3 shimmer_color_a : source_color = vec3(0.24, 0.94, 0.86);
+uniform vec3 shimmer_color_b : source_color = vec3(0.76, 0.42, 1.0);
+uniform float shimmer_scale = 0.72;
+uniform float shimmer_seed = 0.0;
+
 // Biome centers (synced dynamically from CaveSDF instance per seed!)
 uniform vec3 cenote_center = vec3(0.0, 2.0, 0.0);
 uniform vec3 bio_center = vec3(-8.0, -49.5, -50.0);
@@ -207,6 +215,45 @@ void fragment() {
 		albedo = mix(albedo, vec3(0.76, 0.60, 0.92), spk * 0.52);
 		rough = mix(rough, 0.24, spk * 0.85);
 		metallic_glint = max(metallic_glint, spk * 0.45);
+	}
+
+	// Stage-varying colorized mineral textures & shimmering patterns (strictly light-reactive, ZERO emission!)
+	if (shimmer_strength > 0.01) {
+		vec3 sp = wp * shimmer_scale + vec3(shimmer_seed * 0.13, shimmer_seed * 0.07, shimmer_seed * 0.19);
+		float n_zone = noise3(wp * 0.065 + vec3(shimmer_seed * 0.21, 3.1, 7.4));
+		// Smoothly appears & intensifies at distinct cavern stages (mid chambers, arches, deep vaults)
+		float stage_mask = smoothstep(0.32, 0.74, n_zone) * (0.35 + 0.65 * clamp(max(max(crystal_mask, vault_mask), max(bio_mask, depth_t)), 0.0, 1.0));
+		// Secondary sub-biome hue drift deeper in the cave so stages feel distinct!
+		vec3 view_dir = normalize(CAMERA_POSITION_WORLD - wp);
+		float fresnel = pow(1.0 - max(dot(final_wn, view_dir), 0.0), 2.4);
+		float pat = 0.0;
+		float hue_t = clamp(0.5 + 0.5 * sin(sp.y * 0.7 + sp.x * 0.4 + n_macro * 3.0) + fresnel * 0.35, 0.0, 1.0);
+		if (shimmer_pattern == 0) {
+			// Organic swirling malachite / mineral ripples (warped softly, never harsh stripes)
+			float warp = n_macro * 6.4 + n_med * 3.1;
+			float r = sin(sp.y * 1.15 + sp.x * 0.55 + sp.z * 0.40 + warp);
+			pat = smoothstep(0.45, 0.96, r * 0.5 + 0.5) * 0.62;
+		} else if (shimmer_pattern == 1) {
+			// Branching metallic copper / gold / ironstone ore veins
+			float vf = abs(sin(sp.x * 1.15 + n_macro * 4.5) * cos(sp.z * 1.05 + n_med * 3.8 + sp.y * 0.45));
+			pat = smoothstep(0.84, 0.97, 1.0 - vf);
+		} else if (shimmer_pattern == 2) {
+			// Sparkling crystalline prism facets (geode & glacial flecks)
+			float c1 = noise3(wp * (3.8 * shimmer_scale) + vec3(shimmer_seed));
+			float c2 = noise3(wp * (6.4 * shimmer_scale) + vec3(11.3, shimmer_seed, 4.7));
+			pat = smoothstep(0.68, 0.90, c1) * (0.45 + 0.55 * smoothstep(0.50, 0.85, c2));
+			hue_t = clamp(c2 * 0.7 + fresnel * 0.5, 0.0, 1.0);
+		} else {
+			// Iridescent opal / pearlescent strata bands
+			float band = sin(wp.y * 1.15 * shimmer_scale + n_macro * 4.2 + n_med * 1.6);
+			pat = smoothstep(0.28, 0.88, band * 0.5 + 0.5) * (0.55 + 0.45 * fresnel);
+			hue_t = clamp(fresnel * 0.85 + 0.35 * sin(sp.x * 0.8 + sp.z * 0.6), 0.0, 1.0);
+		}
+		float s_amt = pat * stage_mask * shimmer_strength;
+		vec3 s_col = mix(shimmer_color_a, shimmer_color_b, hue_t);
+		albedo = mix(albedo, s_col, clamp(s_amt * 0.68, 0.0, 0.72));
+		rough = mix(rough, 0.24, clamp(s_amt * 0.72, 0.0, 0.72));
+		metallic_glint = max(metallic_glint, s_amt * 0.52);
 	}
 
 	// Global acoustic sonar ping sweep

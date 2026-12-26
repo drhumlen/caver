@@ -11,6 +11,10 @@ enum Archetype {
 	OBSIDIAN_MIRROR,
 	SLATE_CAVERN,
 	AMBER_CALDERA,
+	CRIMSON_IRONSTONE,
+	JADE_THERMAL,
+	VIOLET_GEODE,
+	OPAL_TRENCH,
 }
 
 var archetype: int = Archetype.LUSH_CENOTE
@@ -80,8 +84,8 @@ static func from_seed(sv: int) -> CaveTheme:
 	rng.seed = mixed
 	t.shimmer_seed = rng.randf_range(0.0, 100.0)
 
-	# Sequential seeds rotate through all 6 distinct archetypes evenly!
-	var idx := absi(sv + (sv / 6)) % 6
+	# Sequential seeds rotate through all 10 distinct archetypes evenly!
+	var idx := absi(sv + (sv / 10)) % 10
 	if sv == 1337:
 		idx = Archetype.SLATE_CAVERN
 	t.archetype = idx
@@ -369,6 +373,190 @@ static func from_seed(sv: int) -> CaveTheme:
 			t.shimmer_color_a = Color(1.0, 0.68, 0.18)
 			t.shimmer_color_b = Color(1.0, 0.30, 0.38)
 			t.shimmer_scale = rng.randf_range(0.58, 0.88)
+
+		Archetype.CRIMSON_IRONSTONE:
+			t.display_name = "CRIMSON IRONSTONE"
+			t.rock_tint = Color(1.16, 0.62, 0.56)
+			t.moss_amount = rng.randf_range(0.05, 0.18)
+			t.snow_amount = 0.0
+			t.ice_amount = 0.0
+			t.silt_tint = Color(0.52, 0.24, 0.20)
+			t.vine_mult = 0.35
+			t.firefly_mult = rng.randf_range(0.85, 1.4)
+			t.firefly_color_a = Color(1.0, 0.52, 0.28)
+			t.firefly_color_b = Color(1.0, 0.82, 0.36)
+
+			t.water_clarity = rng.randf_range(0.58, 0.78)
+			t.water_shallow = Color(0.08, 0.03, 0.03)
+			t.water_deep = Color(0.015, 0.004, 0.006)
+			t.water_absorb = 0.24
+			t.fog_shallow = Color(0.018, 0.006, 0.006)
+			t.fog_deep = Color(0.005, 0.001, 0.002)
+			t.mud_fog_color = Color(0.052, 0.020, 0.016)
+			t.fog_density_mult = rng.randf_range(0.88, 1.12)
+			t.vol_fog_mult = 1.05
+			t.fog_bank_mult = rng.randf_range(0.75, 1.15)
+			t.fog_bank_color = Color(0.36, 0.16, 0.14)
+
+			t.fx_shallow = Color(1.0, 0.76, 0.68)
+			t.fx_mid = Color(0.78, 0.38, 0.34)
+			t.fx_deep = Color(0.42, 0.14, 0.18)
+			t.fx_silt = Color(0.18, 0.07, 0.06)
+
+			t.sun_color = Color(1.0, 0.68, 0.58)
+			t.sun_energy = 0.62
+			t.ambient_color = Color(0.34, 0.18, 0.18)
+			t.ambient_energy = 0.21
+			t.zenith_color = Color(0.020, 0.008, 0.026)
+			t.horizon_color = Color(0.088, 0.036, 0.044)
+			t.aurora_a = Color(0.96, 0.32, 0.28)
+			t.aurora_b = Color(0.92, 0.64, 0.22)
+			t.aurora_c = Color(0.62, 0.16, 0.54)
+			t.outside_fog_color = Color(0.058, 0.024, 0.026)
+
+			t.shimmer_pattern = 1 # Branching copper/crimson ore veins
+			t.shimmer_strength = rng.randf_range(0.65, 0.96)
+			t.shimmer_color_a = Color(1.0, 0.42, 0.22)
+			t.shimmer_color_b = Color(0.98, 0.78, 0.34)
+			t.shimmer_scale = rng.randf_range(0.68, 1.05)
+
+		Archetype.JADE_THERMAL:
+			t.display_name = "JADE THERMAL"
+			t.rock_tint = Color(0.66, 1.04, 0.88)
+			t.moss_amount = rng.randf_range(0.65, 0.95)
+			t.snow_amount = 0.0
+			t.ice_amount = 0.0
+			t.silt_tint = Color(0.22, 0.44, 0.36)
+			t.vine_mult = rng.randf_range(1.2, 1.7)
+			t.firefly_mult = rng.randf_range(1.4, 2.0)
+			t.firefly_color_a = Color(0.24, 1.0, 0.72)
+			t.firefly_color_b = Color(0.76, 1.0, 0.42)
+
+			t.water_clarity = rng.randf_range(0.72, 0.88)
+			t.water_shallow = Color(0.015, 0.12, 0.10)
+			t.water_deep = Color(0.002, 0.024, 0.022)
+			t.water_absorb = 0.19
+			t.fog_shallow = Color(0.002, 0.016, 0.014)
+			t.fog_deep = Color(0.0, 0.004, 0.004)
+			t.mud_fog_color = Color(0.016, 0.042, 0.032)
+			t.fog_density_mult = rng.randf_range(0.82, 1.04)
+			t.vol_fog_mult = 1.08
+			t.fog_bank_mult = rng.randf_range(0.95, 1.45)
+			t.fog_bank_color = Color(0.16, 0.34, 0.26)
+
+			t.fx_shallow = Color(0.52, 1.0, 0.84)
+			t.fx_mid = Color(0.18, 0.78, 0.62)
+			t.fx_deep = Color(0.08, 0.36, 0.34)
+			t.fx_silt = Color(0.05, 0.11, 0.08)
+
+			t.sun_color = Color(0.54, 0.98, 0.84)
+			t.sun_energy = 0.72
+			t.ambient_color = Color(0.14, 0.44, 0.36)
+			t.ambient_energy = 0.26
+			t.zenith_color = Color(0.006, 0.024, 0.034)
+			t.horizon_color = Color(0.022, 0.092, 0.082)
+			t.aurora_a = Color(0.10, 0.98, 0.62)
+			t.aurora_b = Color(0.16, 0.82, 0.92)
+			t.aurora_c = Color(0.46, 0.94, 0.36)
+			t.outside_fog_color = Color(0.014, 0.064, 0.052)
+
+			t.shimmer_pattern = 0 # Swirling malachite ripple bands
+			t.shimmer_strength = rng.randf_range(0.62, 0.94)
+			t.shimmer_color_a = Color(0.14, 0.96, 0.66)
+			t.shimmer_color_b = Color(0.28, 0.86, 1.0)
+			t.shimmer_scale = rng.randf_range(0.62, 0.98)
+
+		Archetype.VIOLET_GEODE:
+			t.display_name = "VIOLET GEODE"
+			t.rock_tint = Color(0.84, 0.68, 1.04)
+			t.moss_amount = 0.06
+			t.snow_amount = 0.0
+			t.ice_amount = rng.randf_range(0.10, 0.28)
+			t.silt_tint = Color(0.32, 0.24, 0.42)
+			t.vine_mult = 0.30
+			t.firefly_mult = rng.randf_range(0.95, 1.45)
+			t.firefly_color_a = Color(0.84, 0.48, 1.0)
+			t.firefly_color_b = Color(0.48, 0.86, 1.0)
+
+			t.water_clarity = rng.randf_range(0.84, 0.96)
+			t.water_shallow = Color(0.04, 0.03, 0.12)
+			t.water_deep = Color(0.008, 0.004, 0.026)
+			t.water_absorb = 0.15
+			t.fog_shallow = Color(0.008, 0.004, 0.018)
+			t.fog_deep = Color(0.002, 0.001, 0.006)
+			t.mud_fog_color = Color(0.028, 0.018, 0.040)
+			t.fog_density_mult = rng.randf_range(0.62, 0.80)
+			t.vol_fog_mult = 0.72
+			t.fog_bank_mult = rng.randf_range(0.30, 0.58)
+			t.fog_bank_color = Color(0.24, 0.18, 0.34)
+
+			t.fx_shallow = Color(0.84, 0.72, 1.0)
+			t.fx_mid = Color(0.56, 0.36, 0.94)
+			t.fx_deep = Color(0.26, 0.14, 0.54)
+			t.fx_silt = Color(0.09, 0.06, 0.14)
+
+			t.sun_color = Color(0.82, 0.72, 1.0)
+			t.sun_energy = 0.64
+			t.ambient_color = Color(0.24, 0.18, 0.42)
+			t.ambient_energy = 0.24
+			t.zenith_color = Color(0.012, 0.008, 0.044)
+			t.horizon_color = Color(0.048, 0.032, 0.112)
+			t.aurora_a = Color(0.68, 0.28, 0.98)
+			t.aurora_b = Color(0.96, 0.34, 0.74)
+			t.aurora_c = Color(0.28, 0.76, 1.0)
+			t.outside_fog_color = Color(0.034, 0.022, 0.068)
+
+			t.shimmer_pattern = 2 # Sparkling amethyst prism facets
+			t.shimmer_strength = rng.randf_range(0.68, 1.0)
+			t.shimmer_color_a = Color(0.78, 0.40, 1.0)
+			t.shimmer_color_b = Color(0.42, 0.90, 1.0)
+			t.shimmer_scale = rng.randf_range(0.78, 1.25)
+
+		Archetype.OPAL_TRENCH:
+			t.display_name = "OPAL TRENCH"
+			t.rock_tint = Color(0.92, 0.98, 1.04)
+			t.moss_amount = 0.18
+			t.snow_amount = rng.randf_range(0.18, 0.42)
+			t.ice_amount = rng.randf_range(0.24, 0.48)
+			t.silt_tint = Color(0.50, 0.56, 0.58)
+			t.vine_mult = 0.55
+			t.firefly_mult = rng.randf_range(1.1, 1.65)
+			t.firefly_color_a = Color(0.66, 1.0, 0.94)
+			t.firefly_color_b = Color(1.0, 0.74, 0.88)
+
+			t.water_clarity = rng.randf_range(0.88, 0.98)
+			t.water_shallow = Color(0.025, 0.11, 0.14)
+			t.water_deep = Color(0.004, 0.016, 0.032)
+			t.water_absorb = 0.13
+			t.fog_shallow = Color(0.004, 0.012, 0.018)
+			t.fog_deep = Color(0.001, 0.003, 0.007)
+			t.mud_fog_color = Color(0.024, 0.034, 0.038)
+			t.fog_density_mult = rng.randf_range(0.52, 0.70)
+			t.vol_fog_mult = 0.65
+			t.fog_bank_mult = rng.randf_range(0.28, 0.52)
+			t.fog_bank_color = Color(0.32, 0.38, 0.42)
+
+			t.fx_shallow = Color(0.76, 1.0, 0.98)
+			t.fx_mid = Color(0.46, 0.76, 0.92)
+			t.fx_deep = Color(0.22, 0.38, 0.64)
+			t.fx_silt = Color(0.10, 0.12, 0.14)
+
+			t.sun_color = Color(0.86, 0.96, 1.0)
+			t.sun_energy = 0.74
+			t.ambient_color = Color(0.26, 0.36, 0.42)
+			t.ambient_energy = 0.27
+			t.zenith_color = Color(0.010, 0.022, 0.048)
+			t.horizon_color = Color(0.042, 0.088, 0.118)
+			t.aurora_a = Color(0.48, 0.98, 0.88)
+			t.aurora_b = Color(0.98, 0.58, 0.82)
+			t.aurora_c = Color(0.42, 0.72, 1.0)
+			t.outside_fog_color = Color(0.030, 0.058, 0.072)
+
+			t.shimmer_pattern = 3 # Iridescent opal sheen strata
+			t.shimmer_strength = rng.randf_range(0.70, 1.0)
+			t.shimmer_color_a = Color(0.46, 0.96, 0.92)
+			t.shimmer_color_b = Color(1.0, 0.62, 0.84)
+			t.shimmer_scale = rng.randf_range(0.60, 0.98)
 
 	# Gentle per-seed tint micro-variation so two caves of the same archetype still differ!
 	t.rock_tint = Color(
