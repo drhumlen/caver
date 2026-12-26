@@ -40,6 +40,10 @@ var _cur_pitch: float = -0.2
 var _cur_bank: float = 0.0
 var _cur_move: float = 0.0
 var _breath_time: float = 0.0
+var _was_on_floor: bool = true
+var _land_dip: float = 0.0
+var _prev_strafe: float = 0.0
+var _turn_roll: float = 0.0
 var _lamp_base_energy: float = 15.0
 var _lamp_base_cone: float = 0.14
 var _lamp_base_lens: float = 7.0
@@ -60,11 +64,18 @@ func _ready() -> void:
 	_build_character()
 
 
-func _mat(col: Color, rough: float = 0.65, metal: float = 0.0, emit: Color = Color.BLACK, emit_mul: float = 0.0, clearcoat: float = 0.0) -> StandardMaterial3D:
+func _mat(col: Color, rough: float = 0.65, metal: float = 0.0, emit: Color = Color.BLACK, emit_mul: float = 0.0, clearcoat: float = 0.0, tex: Texture2D = null, uv_scale: Vector3 = Vector3.ONE, bump_tex: Texture2D = null, bump_scale: float = 0.6) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col
 	m.roughness = rough
 	m.metallic = metal
+	if tex != null:
+		m.albedo_texture = tex
+		m.uv1_scale = uv_scale
+	if bump_tex != null:
+		m.normal_enabled = true
+		m.normal_texture = bump_tex
+		m.normal_scale = bump_scale
 	if clearcoat > 0.0:
 		m.clearcoat_enabled = true
 		m.clearcoat = clearcoat
@@ -74,6 +85,76 @@ func _mat(col: Color, rough: float = 0.65, metal: float = 0.0, emit: Color = Col
 		m.emission = emit
 		m.emission_energy_multiplier = emit_mul
 	return m
+
+
+func _make_neoprene_textures() -> Dictionary:
+	"""Fine micro-dimpled neoprene fabric albedo + normal texture so wetsuit reads as soft textured rubber."""
+	var sz := 64
+	var alb := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var nrm := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9012
+	for y in range(sz):
+		for x in range(sz):
+			var weave := 0.5 + 0.5 * sin(float(x) * 1.57 + (float(y) * 0.78)) * cos(float(y) * 1.57)
+			var grit := rng.randf_range(-0.07, 0.07)
+			# Subtle vertical seam stitch lines every 32px
+			var seam := 0.72 if (x % 32 == 0 and y % 4 < 2) else 1.0
+			var v := clampf((0.86 + weave * 0.18 + grit) * seam, 0.55, 1.08)
+			alb.set_pixel(x, y, Color(v, v, v, 1.0))
+			var nx := clampf(0.5 + cos(float(x) * 1.57) * 0.18 + grit * 0.5, 0.0, 1.0)
+			var ny := clampf(0.5 + sin(float(y) * 1.57) * 0.18 + grit * 0.5, 0.0, 1.0)
+			nrm.set_pixel(x, y, Color(nx, ny, 0.94, 1.0))
+	return {
+		"alb": ImageTexture.create_from_image(alb),
+		"nrm": ImageTexture.create_from_image(nrm),
+	}
+
+
+func _make_webbing_textures() -> Dictionary:
+	"""Cross-hatched woven nylon webbing for BCD harness, straps, and utility pockets."""
+	var sz := 64
+	var alb := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var nrm := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	for y in range(sz):
+		for x in range(sz):
+			var warp := ((x / 3) + (y / 3)) % 2
+			var rib := 0.5 + 0.5 * sin(float(y if warp == 0 else x) * 1.57)
+			var v := clampf(0.76 + rib * 0.28, 0.65, 1.05)
+			alb.set_pixel(x, y, Color(v, v, v, 1.0))
+			var nx := 0.5 + (0.20 * cos(float(x) * 1.57) if warp == 1 else 0.0)
+			var ny := 0.5 + (0.20 * cos(float(y) * 1.57) if warp == 0 else 0.0)
+			nrm.set_pixel(x, y, Color(nx, ny, 0.92, 1.0))
+	return {
+		"alb": ImageTexture.create_from_image(alb),
+		"nrm": ImageTexture.create_from_image(nrm),
+	}
+
+
+func _make_tank_textures() -> Dictionary:
+	"""Brushed painted aluminum tank texture with subtle scuffs, grain & faint shoulder stripe."""
+	var sz := 64
+	var alb := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var nrm := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4421
+	for y in range(sz):
+		var fy := float(y) / float(sz)
+		# Subtle dark scuffwear toward bottom & bright shoulder safety ring near top
+		var grad := lerpf(1.04, 0.80, pow(fy, 1.6))
+		var band := 1.0
+		if fy > 0.16 and fy < 0.23:
+			band = 1.24
+		for x in range(sz):
+			var brush := rng.randf_range(-0.04, 0.04) + 0.03 * sin(float(y) * 2.4 + float(x) * 0.1)
+			var speck := 0.72 if (rng.randf() < 0.012) else 1.0
+			var v := clampf((grad + brush) * band * speck, 0.55, 1.15)
+			alb.set_pixel(x, y, Color(v, v, v, 1.0))
+			nrm.set_pixel(x, y, Color(0.5 + rng.randf_range(-0.06, 0.06), 0.5 + brush * 1.8, 0.96, 1.0))
+	return {
+		"alb": ImageTexture.create_from_image(alb),
+		"nrm": ImageTexture.create_from_image(nrm),
+	}
 
 
 func _mesh(parent: Node3D, m: Mesh, mat: Material, pos: Vector3 = Vector3.ZERO, rot_deg: Vector3 = Vector3.ZERO, sc: Vector3 = Vector3.ONE) -> MeshInstance3D:
@@ -112,24 +193,28 @@ func _box(sx: float, sy: float, sz: float) -> BoxMesh:
 
 
 func _build_character() -> void:
-	# Classic matte neoprene, woven nylon harness, rubber fins, and painted yellow scuba tanks!
-	# (Zero heavy clearcoat/metallic so the diver reads as authentic soft gear, never armor!)
-	var mat_suit := _mat(Color(0.10, 0.12, 0.16), 0.84, 0.0)
-	var mat_suit_pad := _mat(Color(0.16, 0.19, 0.23), 0.90, 0.0)
-	var mat_bcd := _mat(Color(0.07, 0.09, 0.12), 0.94, 0.0)
-	var mat_trim := _mat(Color(0.16, 0.58, 0.68), 0.68, 0.0)
-	var mat_refl := _mat(Color(0.76, 0.82, 0.86), 0.52, 0.0)
-	var mat_tank := _mat(Color(0.86, 0.62, 0.14), 0.48, 0.12)
-	var mat_tank_band := _mat(Color(0.11, 0.12, 0.14), 0.72, 0.05)
-	var mat_steel := _mat(Color(0.46, 0.49, 0.52), 0.42, 0.68)
-	var mat_dark_metal := _mat(Color(0.18, 0.20, 0.23), 0.58, 0.35)
-	var mat_hose := _mat(Color(0.06, 0.07, 0.08), 0.78, 0.0)
-	var mat_glove := _mat(Color(0.11, 0.13, 0.16), 0.82, 0.0)
-	var mat_fin := _mat(Color(0.07, 0.16, 0.22), 0.72, 0.0)
-	var mat_fin_rail := _mat(Color(0.18, 0.72, 0.72), 0.58, 0.0)
-	var mat_reel := _mat(Color(0.82, 0.34, 0.12), 0.64, 0.0)
+	# Tactile procedural PBR gear textures: dimpled neoprene, cross-hatched nylon webbing & scuffed brushed metal tanks!
+	var neo_tex := _make_neoprene_textures()
+	var web_tex := _make_webbing_textures()
+	var tnk_tex := _make_tank_textures()
+
+	var mat_suit := _mat(Color(0.11, 0.13, 0.17), 0.80, 0.0, Color.BLACK, 0.0, 0.0, neo_tex["alb"], Vector3(4.5, 4.5, 4.5), neo_tex["nrm"], 0.42)
+	var mat_suit_pad := _mat(Color(0.16, 0.19, 0.24), 0.88, 0.0, Color.BLACK, 0.0, 0.0, web_tex["alb"], Vector3(3.5, 3.5, 3.5), web_tex["nrm"], 0.55)
+	var mat_bcd := _mat(Color(0.08, 0.10, 0.13), 0.90, 0.0, Color.BLACK, 0.0, 0.0, web_tex["alb"], Vector3(5.0, 5.0, 5.0), web_tex["nrm"], 0.60)
+	var mat_trim := _mat(Color(0.18, 0.62, 0.72), 0.60, 0.0)
+	var mat_patch := _mat(Color(0.88, 0.36, 0.16), 0.78, 0.0)
+	var mat_refl := _mat(Color(0.82, 0.88, 0.92), 0.44, 0.10)
+	var mat_tank := _mat(Color(0.88, 0.64, 0.14), 0.42, 0.18, Color.BLACK, 0.0, 0.12, tnk_tex["alb"], Vector3(1.5, 1.0, 1.5), tnk_tex["nrm"], 0.55)
+	var mat_tank_band := _mat(Color(0.10, 0.11, 0.13), 0.68, 0.12)
+	var mat_steel := _mat(Color(0.52, 0.55, 0.58), 0.36, 0.76)
+	var mat_dark_metal := _mat(Color(0.18, 0.20, 0.23), 0.52, 0.42)
+	var mat_hose := _mat(Color(0.06, 0.07, 0.08), 0.74, 0.0)
+	var mat_glove := _mat(Color(0.11, 0.13, 0.16), 0.78, 0.0, Color.BLACK, 0.0, 0.0, neo_tex["alb"], Vector3(2.0, 2.0, 2.0), neo_tex["nrm"], 0.60)
+	var mat_fin := _mat(Color(0.07, 0.17, 0.24), 0.66, 0.0)
+	var mat_fin_rail := _mat(Color(0.20, 0.76, 0.76), 0.52, 0.0)
+	var mat_reel := _mat(Color(0.86, 0.36, 0.12), 0.58, 0.0)
 	var mat_skin_shadow := _mat(Color(0.32, 0.24, 0.20), 0.82, 0.0)
-	var mat_visor := _mat(Color(0.12, 0.34, 0.46), 0.12, 0.06, Color.BLACK, 0.0, 0.35)
+	var mat_visor := _mat(Color(0.12, 0.36, 0.50), 0.08, 0.12, Color.BLACK, 0.0, 0.52)
 	_lamp_lens_mat = _mat(Color(0.96, 0.99, 1.0), 0.06, 0.0, Color(0.92, 0.97, 1.0), 8.5)
 	_o2_bar_mat = _mat(Color(0.20, 0.62, 1.0), 0.28, 0.0, Color(0.20, 0.62, 1.0), 2.2)
 	_wrist_mat = _mat(Color(0.18, 0.88, 0.92), 0.24, 0.0, Color(0.18, 0.88, 0.92), 1.4)
@@ -145,9 +230,11 @@ func _build_character() -> void:
 	_mesh(_body_pivot, _box(0.095, 0.068, 0.03), mat_steel, Vector3(0.0, -0.13, -0.168))
 	for sx in [-1.0, 1.0]:
 		_mesh(_body_pivot, _box(0.075, 0.095, 0.11), mat_suit_pad, Vector3(sx * 0.205, -0.14, 0.0))
-	# Bright orange cave-diving hip reel on right side
+	# Bright orange cave-diving hip reel on right side & analog brass pressure gauge puck on left hip
 	_mesh(_body_pivot, _cyl(0.075, 0.075, 0.055, 14), mat_reel, Vector3(0.24, -0.17, 0.08), Vector3(0.0, 0.0, 90.0))
 	_mesh(_body_pivot, _cyl(0.025, 0.025, 0.068, 10), mat_steel, Vector3(0.24, -0.17, 0.08), Vector3(0.0, 0.0, 90.0))
+	_mesh(_body_pivot, _cyl(0.042, 0.042, 0.026, 12), mat_steel, Vector3(-0.23, -0.19, -0.04), Vector3(0.0, 0.0, 90.0))
+	_mesh(_body_pivot, _cyl(0.032, 0.032, 0.028, 12), _wrist_mat, Vector3(-0.235, -0.19, -0.04), Vector3(0.0, 0.0, 90.0))
 
 	# === CHEST / UPPER TORSO PIVOT (subtle breathing rise!) ===
 	_chest_pivot = Node3D.new()
@@ -315,13 +402,13 @@ func _build_character() -> void:
 	_chest_pivot.add_child(_upper_arm_r)
 
 	# === 2-SEGMENT ARTICULATED LEGS (Hip -> Thigh -> Knee -> Shin -> Ankle -> Curved Flipper) ===
-	var leg_l := _build_leg(-1.0, mat_suit, mat_suit_pad, mat_fin, mat_fin_rail, mat_dark_metal)
+	var leg_l := _build_leg(-1.0, mat_suit, mat_suit_pad, mat_fin, mat_fin_rail, mat_dark_metal, mat_reel)
 	_thigh_l = leg_l["thigh"]
 	_shin_l = leg_l["shin"]
 	_fin_l = leg_l["fin"]
 	_body_pivot.add_child(_thigh_l)
 
-	var leg_r := _build_leg(1.0, mat_suit, mat_suit_pad, mat_fin, mat_fin_rail, mat_dark_metal)
+	var leg_r := _build_leg(1.0, mat_suit, mat_suit_pad, mat_fin, mat_fin_rail, mat_dark_metal, mat_reel)
 	_thigh_r = leg_r["thigh"]
 	_shin_r = leg_r["shin"]
 	_fin_r = leg_r["fin"]
@@ -340,11 +427,12 @@ func _make_torus(ir: float, orad: float) -> TorusMesh:
 func _build_arm(side: float, mat_suit: Material, mat_pad: Material, mat_trim: Material, mat_glove: Material, has_computer: bool) -> Dictionary:
 	var upper := Node3D.new()
 	upper.position = Vector3(side * 0.285, 0.24, 0.0)
-	# Deltoid shoulder cap
+	# Deltoid shoulder cap + high-vis expedition team patch
 	var cap_m := SphereMesh.new()
 	cap_m.radius = 0.076
 	cap_m.height = 0.15
 	_mesh(upper, cap_m, mat_suit)
+	_mesh(upper, _box(0.018, 0.048, 0.052), mat_trim, Vector3(side * 0.062, -0.065, 0.0), Vector3(0.0, 0.0, side * 12.0))
 	# Upper arm segment
 	_mesh(upper, _capsule(0.062, 0.28, 10), mat_suit, Vector3(0.0, -0.14, 0.0))
 
@@ -371,7 +459,7 @@ func _build_arm(side: float, mat_suit: Material, mat_pad: Material, mat_trim: Ma
 	return {"upper": upper, "forearm": forearm}
 
 
-func _build_leg(side: float, mat_suit: Material, mat_pad: Material, mat_fin: Material, mat_rail: Material, mat_dark: Material) -> Dictionary:
+func _build_leg(side: float, mat_suit: Material, mat_pad: Material, mat_fin: Material, mat_rail: Material, mat_dark: Material, mat_reel: Material) -> Dictionary:
 	var thigh := Node3D.new()
 	thigh.position = Vector3(side * 0.12, -0.24, 0.0)
 	_mesh(thigh, _capsule(0.088, 0.36, 12), mat_suit, Vector3(0.0, -0.17, 0.0))
@@ -385,8 +473,11 @@ func _build_leg(side: float, mat_suit: Material, mat_pad: Material, mat_fin: Mat
 	# Molded Kevlar knee pad
 	_mesh(shin, _box(0.095, 0.125, 0.052), mat_pad, Vector3(0.0, 0.0, -0.068))
 	_mesh(shin, _capsule(0.072, 0.35, 12), mat_suit, Vector3(0.0, -0.17, 0.0))
-	# Neoprene dive boot ankle cuff
+	# Neoprene dive boot ankle cuff + dive knife sheath strapped on right shin!
 	_mesh(shin, _cyl(0.074, 0.078, 0.10, 12), mat_dark, Vector3(0.0, -0.32, 0.0))
+	if side > 0.0:
+		_mesh(shin, _box(0.036, 0.17, 0.052), mat_dark, Vector3(0.076, -0.15, 0.0))
+		_mesh(shin, _cyl(0.016, 0.016, 0.07, 8), mat_reel, Vector3(0.076, -0.04, 0.0))
 
 	# Articulated ankle + curved split-blade diving flipper!
 	var fin := Node3D.new()
@@ -394,10 +485,12 @@ func _build_leg(side: float, mat_suit: Material, mat_pad: Material, mat_fin: Mat
 	shin.add_child(fin)
 	# Foot pocket
 	_mesh(fin, _box(0.115, 0.085, 0.19), mat_dark, Vector3(0.0, -0.025, -0.06))
-	# Twin flared blade halves with sleek glowing-free cyan stiffening rails
+	# Twin flared blade halves with stiffening rails & molded flex ribs
 	for bs in [-1.0, 1.0]:
 		_mesh(fin, _box(0.072, 0.022, 0.38), mat_fin, Vector3(bs * 0.046, -0.055, -0.29), Vector3(-14.0, bs * 6.0, 0.0))
 		_mesh(fin, _box(0.018, 0.028, 0.39), mat_rail, Vector3(bs * 0.086, -0.052, -0.29), Vector3(-14.0, bs * 6.0, 0.0))
+	for rz: float in [-0.20, -0.32, -0.42]:
+		_mesh(fin, _box(0.165, 0.024, 0.014), mat_dark, Vector3(0.0, -0.042 + (rz + 0.20) * 0.24, rz), Vector3(-14.0, 0.0, 0.0))
 	# Curved flipper tip edge
 	_mesh(fin, _box(0.195, 0.016, 0.075), mat_rail, Vector3(0.0, -0.102, -0.49), Vector3(-16.0, 0.0, 0.0))
 
@@ -609,95 +702,118 @@ func update_oxygen_visual(pct: float) -> void:
 
 
 func update_animation(delta: float, submerged: bool, speed: float, sprinting: bool, aim_pitch: float, on_floor: bool, strafe: float = 0.0) -> void:
+	var dt := minf(delta, 0.05)
 	var target_blend := 1.0 if submerged else 0.0
-	_cur_swim_blend = lerpf(_cur_swim_blend, target_blend, clampf(delta * 5.0, 0.0, 1.0))
-	_cur_pitch = lerpf(_cur_pitch, aim_pitch, clampf(delta * 9.0, 0.0, 1.0))
-	_cur_move = lerpf(_cur_move, clampf(speed / 5.2, 0.0, 1.4), clampf(delta * 6.5, 0.0, 1.0))
+	_cur_swim_blend = lerpf(_cur_swim_blend, target_blend, clampf(dt * 4.5, 0.0, 1.0))
+	_cur_pitch = lerpf(_cur_pitch, aim_pitch, clampf(dt * 7.5, 0.0, 1.0))
+	var move_tgt := clampf(speed / 5.2, 0.0, 1.4)
+	_cur_move = lerpf(_cur_move, move_tgt, clampf(dt * 5.2, 0.0, 1.0))
 
-	_breath_time += delta * (1.8 if submerged else 1.4)
-	var kick_rate := (8.8 if sprinting else 5.0) if submerged else (11.2 if sprinting else 7.6)
-	_swim_time += delta * lerpf(1.6, kick_rate, clampf(_cur_move, 0.0, 1.0))
+	# Landing compression anticipation when touching down from a jump or rocky ledge
+	if not submerged and on_floor and not _was_on_floor:
+		_land_dip = 0.14
+	_was_on_floor = on_floor
+	_land_dip = lerpf(_land_dip, 0.0, clampf(dt * 7.5, 0.0, 1.0))
 
-	# Smooth banking roll into lateral movement / turning
-	var target_bank := -strafe * (0.34 if submerged else 0.09)
-	_cur_bank = lerpf(_cur_bank, target_bank, clampf(delta * 6.5, 0.0, 1.0))
+	# Dynamic breathing rhythm speeds up gently while sprinting
+	var br_rate := (2.4 if sprinting else 1.65) if submerged else (2.1 if sprinting else 1.35)
+	_breath_time += dt * br_rate
+	var kick_rate := (9.0 if sprinting else 5.0) if submerged else (11.2 if sprinting else 7.6)
+	_swim_time += dt * lerpf(1.45, kick_rate, clampf(_cur_move, 0.0, 1.0))
 
-	# Subtle breathing chest expansion
+	# Smooth banking roll into lateral movement + acceleration sway
+	var d_strafe := (strafe - _prev_strafe) / maxf(dt, 0.016)
+	_prev_strafe = strafe
+	_turn_roll = lerpf(_turn_roll, clampf(-d_strafe * 0.025, -0.14, 0.14), clampf(dt * 5.0, 0.0, 1.0))
+	var target_bank := -strafe * (0.36 if submerged else 0.09) + _turn_roll
+	_cur_bank = lerpf(_cur_bank, target_bank, clampf(dt * 5.8, 0.0, 1.0))
+
+	# Subtle breathing chest expansion & idle head micro-scan
 	var breath := sin(_breath_time)
-	_chest_pivot.scale = Vector3(1.0 + breath * 0.015, 1.0 + breath * 0.012, 1.0 + breath * 0.024)
+	var idle_amt := 1.0 - clampf(_cur_move, 0.0, 1.0)
+	var idle_scan_y := sin(_breath_time * 0.42) * 0.08 * idle_amt
+	var idle_scan_x := sin(_breath_time * 0.27) * 0.035 * idle_amt
+	_chest_pivot.scale = Vector3(1.0 + breath * 0.018, 1.0 + breath * 0.014, 1.0 + breath * 0.028)
 
-	if submerged:
-		# Graceful streamlined horizontal cave-diving trim with hip undulation!
-		var pitch_lean := lerpf(-0.92, -1.36, clampf(_cur_move, 0.0, 1.0)) + clampf(_cur_pitch * 0.52, -0.52, 0.52)
-		_body_pivot.rotation.x = lerpf(_body_pivot.rotation.x, pitch_lean, clampf(delta * 5.5, 0.0, 1.0))
-		_body_pivot.rotation.z = _cur_bank + sin(_swim_time * 0.5) * 0.045 * _cur_move
-		_body_pivot.rotation.y = sin(_swim_time * 0.5) * 0.06 * _cur_move
-		_body_pivot.position.y = lerpf(_body_pivot.position.y, sin(_swim_time * 0.38) * 0.07 + breath * 0.025, clampf(delta * 4.5, 0.0, 1.0))
+	var b := _cur_swim_blend
+	# === Compute graceful underwater pose ===
+	var sw_pitch := lerpf(-0.90, -1.36, clampf(_cur_move, 0.0, 1.0)) + clampf(_cur_pitch * 0.52, -0.52, 0.52)
+	var sw_roll := _cur_bank + sin(_swim_time * 0.5) * 0.055 * _cur_move
+	var sw_hip_y := sin(_swim_time * 0.5) * 0.07 * _cur_move
+	var sw_body_y := sin(_swim_time * 0.36) * 0.075 + breath * 0.028
 
-		# Head smoothly tracks camera look pitch so headlamp always shines ahead!
-		var head_counter := -_body_pivot.rotation.x + _cur_pitch * 0.85
-		head_pivot.rotation.x = lerpf(head_pivot.rotation.x, clampf(head_counter, -0.85, 1.65), clampf(delta * 10.0, 0.0, 1.0))
-		head_pivot.rotation.z = lerpf(head_pivot.rotation.z, -_cur_bank * 0.48, clampf(delta * 7.0, 0.0, 1.0))
+	var kick_amp := lerpf(0.14, 0.46 if sprinting else 0.33, clampf(_cur_move, 0.0, 1.0))
+	var sl := sin(_swim_time)
+	var sr := sin(_swim_time + PI)
+	var sl_lag := sin(_swim_time - 0.85)
+	var sr_lag := sin(_swim_time + PI - 0.85)
+	var sl_vel := cos(_swim_time - 0.55)
+	var sr_vel := cos(_swim_time + PI - 0.55)
+	var sw_thigh_l := sl * kick_amp + 0.06
+	var sw_thigh_r := sr * kick_amp + 0.06
+	var sw_shin_l := -clampf(0.16 + maxf(sl_lag, 0.0) * (0.48 if sprinting else 0.36), 0.06, 0.80)
+	var sw_shin_r := -clampf(0.16 + maxf(sr_lag, 0.0) * (0.48 if sprinting else 0.36), 0.06, 0.80)
+	var sw_fin_l := -0.34 + sl_vel * kick_amp * 0.96
+	var sw_fin_r := -0.34 + sr_vel * kick_amp * 0.96
 
-		# Realistic 2-segment scuba flutter kick: hip leads -> knee bends -> flipper whips!
-		var kick_amp := lerpf(0.14, 0.44 if sprinting else 0.32, clampf(_cur_move, 0.0, 1.0))
-		var sl := sin(_swim_time)
-		var sr := sin(_swim_time + PI)
-		var sl_lag := sin(_swim_time - 0.85)
-		var sr_lag := sin(_swim_time + PI - 0.85)
+	var arm_out := lerpf(-0.44, -0.17, clampf(_cur_move, 0.0, 1.0))
+	var scull := sin(_swim_time * 0.55) * lerpf(0.20, 0.06, clampf(_cur_move, 0.0, 1.0))
+	var scull_roll := cos(_swim_time * 0.55) * lerpf(0.26, 0.05, clampf(_cur_move, 0.0, 1.0))
+	var sw_uarm_l_x := lerpf(0.32, 0.60, clampf(_cur_move, 0.0, 1.0)) + scull
+	var sw_uarm_r_x := lerpf(0.32, 0.60, clampf(_cur_move, 0.0, 1.0)) - scull
+	var sw_uarm_l_z := arm_out + scull * 0.35
+	var sw_uarm_r_z := -arm_out - scull * 0.35
+	var sw_farm_l_x := 0.66 + scull * 0.25
+	var sw_farm_r_x := 0.66 - scull * 0.25
 
-		_thigh_l.rotation.x = sl * kick_amp + 0.06
-		_thigh_r.rotation.x = sr * kick_amp + 0.06
-		# Right-hand rule around +X: negative X bends knee BACKWARD (+Z), positive X bends elbow FORWARD (-Z)!
-		_shin_l.rotation.x = -clampf(0.18 + maxf(sl_lag, 0.0) * (0.46 if sprinting else 0.34), 0.06, 0.78)
-		_shin_r.rotation.x = -clampf(0.18 + maxf(sr_lag, 0.0) * (0.46 if sprinting else 0.34), 0.06, 0.78)
-		# Flipper blade plantarflexed (-X points toes cleanly straight behind!) whipping with lag
-		_fin_l.rotation.x = -0.34 + sl_lag * kick_amp * 0.90
-		_fin_r.rotation.x = -0.34 + sr_lag * kick_amp * 0.90
+	# === Compute weighted dry-land pose with counter-twisted shoulders & landing dip ===
+	var dr_pitch := -0.09 * _cur_move - _land_dip * 0.65
+	var dr_hip_y := sin(_swim_time) * 0.075 * _cur_move
+	var dr_body_y := (absf(sin(_swim_time)) * 0.062 * _cur_move if on_floor else 0.04) + breath * 0.014 - _land_dip
+	var stride := sin(_swim_time) * (0.64 if sprinting else 0.48) * _cur_move
+	var dr_thigh_l := (0.42 if not on_floor else stride) + _land_dip * 1.4
+	var dr_thigh_r := (-0.18 if not on_floor else -stride) + _land_dip * 1.4
+	var dr_shin_l := (-0.58 if not on_floor else -maxf(stride * 0.90, 0.06)) - _land_dip * 2.2
+	var dr_shin_r := (-0.42 if not on_floor else -maxf(-stride * 0.90, 0.06)) - _land_dip * 2.2
+	var dr_fin_l := -0.12 if not on_floor else (-0.02 + stride * 0.18)
+	var dr_fin_r := -0.12 if not on_floor else (-0.02 - stride * 0.18)
+	var dr_uarm_l_x := -stride * 0.85
+	var dr_uarm_r_x := stride * 0.85
+	var dr_uarm_l_z := -0.11 - _cur_move * 0.05
+	var dr_uarm_r_z := 0.11 + _cur_move * 0.05
+	var dr_farm_l_x := 0.26 + maxf(-stride, 0.0) * 0.68
+	var dr_farm_r_x := 0.26 + maxf(stride, 0.0) * 0.68
 
-		# Arms: gentle open sculling when hovering, tucked sleekly like a real cave diver when cruising
-		var arm_out := lerpf(-0.42, -0.18, clampf(_cur_move, 0.0, 1.0))
-		var scull := sin(_swim_time * 0.55) * lerpf(0.18, 0.06, clampf(_cur_move, 0.0, 1.0))
-		_upper_arm_l.rotation.x = lerpf(_upper_arm_l.rotation.x, lerpf(0.32, 0.58, clampf(_cur_move, 0.0, 1.0)) + scull, clampf(delta * 5.5, 0.0, 1.0))
-		_upper_arm_r.rotation.x = lerpf(_upper_arm_r.rotation.x, lerpf(0.32, 0.58, clampf(_cur_move, 0.0, 1.0)) - scull, clampf(delta * 5.5, 0.0, 1.0))
-		_upper_arm_l.rotation.z = lerpf(_upper_arm_l.rotation.z, arm_out + scull * 0.35, clampf(delta * 5.5, 0.0, 1.0))
-		_upper_arm_r.rotation.z = lerpf(_upper_arm_r.rotation.z, -arm_out - scull * 0.35, clampf(delta * 5.5, 0.0, 1.0))
-		# Elbows gently bent forward (+X curls forearm forward toward -Z!)
-		_forearm_l.rotation.x = lerpf(_forearm_l.rotation.x, 0.68 + scull * 0.25, clampf(delta * 5.5, 0.0, 1.0))
-		_forearm_r.rotation.x = lerpf(_forearm_r.rotation.x, 0.68 - scull * 0.25, clampf(delta * 5.5, 0.0, 1.0))
-	else:
-		# Upright dry-land cave explorer with natural knee-bend stride & elbow swing!
-		_body_pivot.rotation.x = lerpf(_body_pivot.rotation.x, -0.09 * _cur_move, clampf(delta * 7.0, 0.0, 1.0))
-		_body_pivot.rotation.z = _cur_bank
-		_body_pivot.rotation.y = lerpf(_body_pivot.rotation.y, sin(_swim_time) * 0.07 * _cur_move, clampf(delta * 8.0, 0.0, 1.0))
-		var target_y := absf(sin(_swim_time)) * 0.062 * _cur_move if on_floor else 0.04
-		_body_pivot.position.y = lerpf(_body_pivot.position.y, target_y + breath * 0.015, clampf(delta * 9.0, 0.0, 1.0))
+	# === Smooth cross-blend between dry & underwater (zero snap entering/exiting water!) ===
+	var body_rot_x := lerpf(dr_pitch, sw_pitch, b)
+	var body_rot_y := lerpf(dr_hip_y, sw_hip_y, b)
+	_body_pivot.rotation.x = lerpf(_body_pivot.rotation.x, body_rot_x, clampf(dt * 6.5, 0.0, 1.0))
+	_body_pivot.rotation.z = lerpf(_body_pivot.rotation.z, lerpf(_cur_bank, sw_roll, b), clampf(dt * 6.5, 0.0, 1.0))
+	_body_pivot.rotation.y = lerpf(_body_pivot.rotation.y, body_rot_y, clampf(dt * 7.5, 0.0, 1.0))
+	_body_pivot.position.y = lerpf(_body_pivot.position.y, lerpf(dr_body_y, sw_body_y, b), clampf(dt * 8.0, 0.0, 1.0))
 
-		head_pivot.rotation.x = lerpf(head_pivot.rotation.x, clampf(_cur_pitch * 0.88, -0.9, 0.9), clampf(delta * 12.0, 0.0, 1.0))
-		head_pivot.rotation.z = lerpf(head_pivot.rotation.z, 0.0, clampf(delta * 8.0, 0.0, 1.0))
+	# Natural anatomical counter-rotation: upper chest twists opposite pelvis swing!
+	_chest_pivot.rotation.y = lerpf(_chest_pivot.rotation.y, -body_rot_y * 1.45, clampf(dt * 7.5, 0.0, 1.0))
 
-		var stride := sin(_swim_time) * (0.64 if sprinting else 0.48) * _cur_move
-		if not on_floor:
-			# Athletic jump/drop tuck (thigh forward +X, knee bent back -X)
-			_thigh_l.rotation.x = lerpf(_thigh_l.rotation.x, 0.42, clampf(delta * 7.0, 0.0, 1.0))
-			_thigh_r.rotation.x = lerpf(_thigh_r.rotation.x, -0.18, clampf(delta * 7.0, 0.0, 1.0))
-			_shin_l.rotation.x = lerpf(_shin_l.rotation.x, -0.58, clampf(delta * 7.0, 0.0, 1.0))
-			_shin_r.rotation.x = lerpf(_shin_r.rotation.x, -0.42, clampf(delta * 7.0, 0.0, 1.0))
-			_fin_l.rotation.x = lerpf(_fin_l.rotation.x, -0.12, clampf(delta * 7.0, 0.0, 1.0))
-			_fin_r.rotation.x = lerpf(_fin_r.rotation.x, -0.12, clampf(delta * 7.0, 0.0, 1.0))
-		else:
-			_thigh_l.rotation.x = lerpf(_thigh_l.rotation.x, stride, clampf(delta * 11.0, 0.0, 1.0))
-			_thigh_r.rotation.x = lerpf(_thigh_r.rotation.x, -stride, clampf(delta * 11.0, 0.0, 1.0))
-			# Knee bends backward (-X) on the recovery leg
-			_shin_l.rotation.x = lerpf(_shin_l.rotation.x, -maxf(stride * 0.88, 0.06), clampf(delta * 11.0, 0.0, 1.0))
-			_shin_r.rotation.x = lerpf(_shin_r.rotation.x, -maxf(-stride * 0.88, 0.06), clampf(delta * 11.0, 0.0, 1.0))
-			_fin_l.rotation.x = lerpf(_fin_l.rotation.x, -0.02 + stride * 0.16, clampf(delta * 11.0, 0.0, 1.0))
-			_fin_r.rotation.x = lerpf(_fin_r.rotation.x, -0.02 - stride * 0.16, clampf(delta * 11.0, 0.0, 1.0))
+	# Head smoothly counter-pitches to keep headlamp aimed cleanly along gaze + subtle idle scan
+	var head_sw_x := -_body_pivot.rotation.x + _cur_pitch * 0.85
+	var head_target_x := lerpf(clampf(_cur_pitch * 0.88, -0.9, 0.9), clampf(head_sw_x, -0.85, 1.65), b) + idle_scan_x
+	head_pivot.rotation.x = lerpf(head_pivot.rotation.x, head_target_x, clampf(dt * 10.5, 0.0, 1.0))
+	head_pivot.rotation.y = lerpf(head_pivot.rotation.y, idle_scan_y + strafe * -0.14, clampf(dt * 6.0, 0.0, 1.0))
+	head_pivot.rotation.z = lerpf(head_pivot.rotation.z, -_cur_bank * lerpf(0.22, 0.50, b), clampf(dt * 7.0, 0.0, 1.0))
 
-		# Opposite arm swing with natural forward elbow flexion (+X)
-		_upper_arm_l.rotation.x = lerpf(_upper_arm_l.rotation.x, -stride * 0.85, clampf(delta * 11.0, 0.0, 1.0))
-		_upper_arm_r.rotation.x = lerpf(_upper_arm_r.rotation.x, stride * 0.85, clampf(delta * 11.0, 0.0, 1.0))
-		_upper_arm_l.rotation.z = lerpf(_upper_arm_l.rotation.z, -0.11 - _cur_move * 0.05, clampf(delta * 7.0, 0.0, 1.0))
-		_upper_arm_r.rotation.z = lerpf(_upper_arm_r.rotation.z, 0.11 + _cur_move * 0.05, clampf(delta * 7.0, 0.0, 1.0))
-		_forearm_l.rotation.x = lerpf(_forearm_l.rotation.x, 0.24 + maxf(-stride, 0.0) * 0.65, clampf(delta * 11.0, 0.0, 1.0))
-		_forearm_r.rotation.x = lerpf(_forearm_r.rotation.x, 0.24 + maxf(stride, 0.0) * 0.65, clampf(delta * 11.0, 0.0, 1.0))
+	_thigh_l.rotation.x = lerpf(_thigh_l.rotation.x, lerpf(dr_thigh_l, sw_thigh_l, b), clampf(dt * 10.0, 0.0, 1.0))
+	_thigh_r.rotation.x = lerpf(_thigh_r.rotation.x, lerpf(dr_thigh_r, sw_thigh_r, b), clampf(dt * 10.0, 0.0, 1.0))
+	_shin_l.rotation.x = lerpf(_shin_l.rotation.x, lerpf(dr_shin_l, sw_shin_l, b), clampf(dt * 10.0, 0.0, 1.0))
+	_shin_r.rotation.x = lerpf(_shin_r.rotation.x, lerpf(dr_shin_r, sw_shin_r, b), clampf(dt * 10.0, 0.0, 1.0))
+	_fin_l.rotation.x = lerpf(_fin_l.rotation.x, lerpf(dr_fin_l, sw_fin_l, b), clampf(dt * 11.0, 0.0, 1.0))
+	_fin_r.rotation.x = lerpf(_fin_r.rotation.x, lerpf(dr_fin_r, sw_fin_r, b), clampf(dt * 11.0, 0.0, 1.0))
+
+	_upper_arm_l.rotation.x = lerpf(_upper_arm_l.rotation.x, lerpf(dr_uarm_l_x, sw_uarm_l_x, b), clampf(dt * 7.5, 0.0, 1.0))
+	_upper_arm_r.rotation.x = lerpf(_upper_arm_r.rotation.x, lerpf(dr_uarm_r_x, sw_uarm_r_x, b), clampf(dt * 7.5, 0.0, 1.0))
+	_upper_arm_l.rotation.z = lerpf(_upper_arm_l.rotation.z, lerpf(dr_uarm_l_z, sw_uarm_l_z, b), clampf(dt * 7.0, 0.0, 1.0))
+	_upper_arm_r.rotation.z = lerpf(_upper_arm_r.rotation.z, lerpf(dr_uarm_r_z, sw_uarm_r_z, b), clampf(dt * 7.0, 0.0, 1.0))
+	_forearm_l.rotation.x = lerpf(_forearm_l.rotation.x, lerpf(dr_farm_l_x, sw_farm_l_x, b), clampf(dt * 7.5, 0.0, 1.0))
+	_forearm_r.rotation.x = lerpf(_forearm_r.rotation.x, lerpf(dr_farm_r_x, sw_farm_r_x, b), clampf(dt * 7.5, 0.0, 1.0))
+	_forearm_l.rotation.z = lerpf(_forearm_l.rotation.z, scull_roll * b, clampf(dt * 6.0, 0.0, 1.0))
+	_forearm_r.rotation.z = lerpf(_forearm_r.rotation.z, -scull_roll * b, clampf(dt * 6.0, 0.0, 1.0))
