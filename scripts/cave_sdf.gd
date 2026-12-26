@@ -237,27 +237,30 @@ func _build_layout() -> void:
 	# Solid gentle outside ground shelf meeting the tunnel mouth at Z=22.2 without choking the spiral behind it!
 	_add_solid_ellipsoid(Vector3(0.0, 7.6, 30.8), Vector3(18.5, 2.8, 8.6), 1.4)
 
-	# Tight, claustrophobic, steepish spiraling slope — direction varies per seed, GUARANTEED passable!
+	# Long, claustrophobic, descending spiraling horseshoe (~46m vs ~22m) — direction varies per seed, GUARANTEED passable!
 	var s := spiral_sign
 	var sw := _layout_rng.randf_range(0.92, 1.12)
 	var sr := _layout_rng.randf_range(1.00, 1.12)
 	entrance_pts = [
 		Vector3(0.0, 12.6, 23.0),
-		Vector3(2.6 * s * sw, 11.5, 21.4),
-		Vector3(6.2 * s * sw, 10.3, 20.6),
-		Vector3(9.6 * s * sw, 8.9, 19.0),
-		Vector3(11.2 * s * sw, 7.4, 16.0),
-		Vector3(9.8 * s * sw, 5.9, 12.8),
-		Vector3(6.8 * s * sw, 4.7, 10.6),
-		Vector3(3.6 * s * sw, 3.8, 10.4),
+		Vector3(3.2 * s * sw, 11.7, 21.3),
+		Vector3(7.8 * s * sw, 10.8, 20.2),
+		Vector3(12.6 * s * sw, 9.9, 18.6),
+		Vector3(16.8 * s * sw, 9.1, 15.4),
+		Vector3(18.2 * s * sw, 8.2, 10.8),
+		Vector3(16.2 * s * sw, 7.3, 6.2),
+		Vector3(12.2 * s * sw, 6.4, 3.6),
+		Vector3(8.6 * s * sw, 5.5, 5.4),
+		Vector3(6.6 * s * sw, 4.6, 8.6),
+		Vector3(3.6 * s * sw, 3.9, 10.4),
 	]
 	_add_chain(
 		entrance_pts,
-		[3.15 * sr, 2.95 * sr, 2.85 * sr, 2.85 * sr, 2.85 * sr, 2.90 * sr, 3.00 * sr, 3.15 * sr],
+		[3.15 * sr, 2.85 * sr, 2.68 * sr, 2.62 * sr, 2.58 * sr, 2.55 * sr, 2.55 * sr, 2.58 * sr, 2.62 * sr, 2.70 * sr, 3.05 * sr],
 		1.55
 	)
 	entrance_mouth = Vector3(0.0, 13.0, 22.8)
-	entrance_mid = Vector3(9.8 * s * sw, 7.2, 16.0)
+	entrance_mid = Vector3(16.8 * s * sw, 8.2, 12.0)
 	entrance_flare = Vector3(0.8 * s, 11.4, 21.8)
 
 	# === 1. CENOTE ENTRANCE BASIN & OPEN SKYLIGHT ===

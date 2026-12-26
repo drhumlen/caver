@@ -633,8 +633,8 @@ func _build_wall_chalk() -> void:
 	var s := _sdf.spiral_sign
 	_place_chalk_ray(root, Vector3(0.0, 13.0, 25.4), Vector3(0.08 * s, 0.05, -1.0).normalized(), 8.5, "DANGER AHEAD", "", "arrow_right", Color(0.95, 0.92, 0.86), 1.85, 0.86)
 	_place_chalk_ray(root, Vector3(0.0, 12.1, 24.4), Vector3(0.55 * s, -0.02, -1.0).normalized(), 8.0, "TURN BACK", "", "skull", Color(0.94, 0.36, 0.30), 1.72, 0.84)
-	# Inside spiral mouth walls
-	for ei in [1, 3, 5]:
+	# Inside long spiral mouth walls (extra warnings along the deeper descent!)
+	for ei in [1, 3, 5, 7, 9]:
 		if ei >= _sdf.entrance_pts.size():
 			break
 		var ep: Vector3 = _sdf.entrance_pts[ei]
