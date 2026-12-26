@@ -21,8 +21,8 @@ const GRAVITY: float = 13.5
 const MAX_OXYGEN: float = 330.0
 const MAX_GLOWSTICKS: int = 20
 const MAX_HEADLAMP_ENERGY: float = 100.0
-# Drain per second for headlamp levels 1 (red), 2 (dim), 3 (med), 4 (high), 5 (flood)
-const LAMP_DRAIN := [0.0, 0.18, 0.38, 0.78, 1.50, 2.85]
+# Generous drain per second for headlamp levels 0 (off), 1 (red ~20m), 2 (dim ~10m), 3 (med ~5m), 4 (high ~2.5m), 5 (flood ~74s)
+const LAMP_DRAIN := [0.0, 0.08, 0.16, 0.34, 0.68, 1.35]
 const MOUSE_SENS: float = 0.0028
 const PAD_LOOK_SENS: float = 2.85
 const PAD_DEADZONE: float = 0.14
@@ -509,7 +509,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		if headlamp_energy < MAX_HEADLAMP_ENERGY:
 			var was_empty := headlamp_energy <= 0.0
-			headlamp_energy = minf(MAX_HEADLAMP_ENERGY, headlamp_energy + 18.0 * delta)
+			headlamp_energy = minf(MAX_HEADLAMP_ENERGY, headlamp_energy + 32.0 * delta)
 			if was_empty and lamp_on and headlamp_energy > 4.0:
 				beam_mode = 2 if lamp_level >= 5 else 1
 				diver.set_beam_level(lamp_level, is_submerged)
