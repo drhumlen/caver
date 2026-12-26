@@ -113,13 +113,11 @@ func build_world(seed_value: int = 1337) -> void:
 	_build_amber_vault_deposits(seed_value)
 	_build_underwater_pebbles(seed_value)
 	_build_biome_lights()
-	_build_beacons()
 	_build_ambient_particles()
 	_build_snow_particles()
 	_build_ground_fog_banks(seed_value)
 	_build_cave_fireflies(seed_value)
 	_build_water_drips()
-	_build_initial_camp_flare()
 
 	var landmarks := CaveLandmarks.new()
 	landmarks.name = "CaveLandmarks"
@@ -678,83 +676,8 @@ func _build_biome_lights() -> void:
 
 
 func _build_beacons() -> void:
-	_total_beacons = sdf.beacon_positions.size()
-	for i in range(_total_beacons):
-		var b: Dictionary = sdf.beacon_positions[i]
-		# Snap beacon pedestal firmly onto actual cave floor below target point
-		var anchor_pos: Vector3 = b["pos"]
-		var hit_dn := sdf.ray_to_surface(anchor_pos, Vector3.DOWN, 14.0, 0.25)
-		if hit_dn["hit"]:
-			anchor_pos = hit_dn["pos"] + Vector3(0.0, 0.42, 0.0)
-		var root := Node3D.new()
-		root.name = "Beacon_%d" % i
-		root.position = anchor_pos
-		add_child(root)
-
-		var col: Color = b["color"]
-		var mat_metal := StandardMaterial3D.new()
-		mat_metal.albedo_color = Color(0.18, 0.21, 0.25)
-		mat_metal.metallic = 0.82
-		mat_metal.roughness = 0.34
-
-		var mat_core := StandardMaterial3D.new()
-		mat_core.albedo_color = col
-		mat_core.metallic = 0.88
-		mat_core.roughness = 0.08
-		mat_core.clearcoat_enabled = true
-		mat_core.clearcoat = 1.0
-		mat_core.emission_enabled = false
-		mat_core.emission = col
-		mat_core.emission_energy_multiplier = 0.0
-
-		# Pedestal cylinder
-		var base := MeshInstance3D.new()
-		var base_mesh := CylinderMesh.new()
-		base_mesh.top_radius = 0.22
-		base_mesh.bottom_radius = 0.42
-		base_mesh.height = 0.9
-		base.mesh = base_mesh
-		base.material_override = mat_metal
-		root.add_child(base)
-
-		# Floating rotating glowing octahedron/sphere core
-		var core := MeshInstance3D.new()
-		var core_mesh := SphereMesh.new()
-		core_mesh.radius = 0.28
-		core_mesh.height = 0.56
-		core_mesh.radial_segments = 8
-		core_mesh.rings = 4
-		core.mesh = core_mesh
-		core.material_override = mat_core
-		core.position = Vector3(0.0, 0.95, 0.0)
-		root.add_child(core)
-
-		# Outer halo ring
-		var ring := MeshInstance3D.new()
-		var torus := TorusMesh.new()
-		torus.inner_radius = 0.48
-		torus.outer_radius = 0.54
-		ring.mesh = torus
-		ring.material_override = mat_core
-		ring.position = Vector3(0.0, 0.95, 0.0)
-		root.add_child(ring)
-
-		var light := OmniLight3D.new()
-		light.light_color = col
-		light.light_energy = 0.0
-		light.omni_range = 12.0
-		light.position = Vector3(0.0, 1.0, 0.0)
-		root.add_child(light)
-
-		_beacon_rings.append({"core": core, "ring": ring, "light": light, "mat": mat_core, "activated": false, "phase": float(i) * 1.7})
-		beacon_nodes.append({
-			"name": b["name"],
-			"pos": anchor_pos,
-			"node": root,
-			"activated": false,
-			"color": col,
-			"index": i,
-		})
+	# Removed underwater glowing globes/pedestals for a cleaner, more authentic cave-diving world.
+	_total_beacons = 0
 
 
 func try_activate_beacon(player_pos: Vector3) -> String:

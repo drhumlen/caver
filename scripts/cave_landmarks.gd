@@ -12,8 +12,8 @@ var _camp_flickers: Array[Dictionary] = []
 
 
 func build_all(sdf: CaveSDF, seed_val: int = 1337) -> void:
+	# Clean natural cave only — zero lanterns/globes/boxes!
 	_build_fossil_ribcage(sdf)
-	_build_abandoned_camp(sdf)
 	_build_glowworms(sdf, seed_val)
 	_build_jellyfish(sdf, seed_val)
 

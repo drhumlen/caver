@@ -104,10 +104,12 @@ func play_tool(kind: String) -> void:
 			_voices.append({"type": "pop", "t": 0.0, "dur": 0.13, "gain": 0.22, "freq": 420.0, "wet": 0.75})
 		"piton":
 			_voices.append({"type": "clink", "t": 0.0, "dur": 0.30, "gain": 0.24, "freq": 2150.0, "wet": 0.9})
+		"rescue":
+			# Subtle, grounded underwater moment: soft buddy-air refill + quiet low sub swell (no popup chime!)
+			_voices.append({"type": "refill", "t": 0.0, "dur": 1.1, "gain": 0.16, "freq": 220.0, "wet": 0.35})
+			_voices.append({"type": "pulse", "t": -0.1, "dur": 1.6, "gain": 0.14, "freq": 55.0, "wet": 0.45})
 		"beacon":
-			_voices.append({"type": "chime", "t": 0.0, "dur": 2.4, "gain": 0.32, "freq": 523.25, "wet": 1.0})
-			_voices.append({"type": "chime", "t": -0.22, "dur": 2.2, "gain": 0.24, "freq": 659.25, "wet": 1.0})
-			_voices.append({"type": "chime", "t": -0.44, "dur": 2.1, "gain": 0.20, "freq": 783.99, "wet": 1.0})
+			_voices.append({"type": "pulse", "t": 0.0, "dur": 1.4, "gain": 0.14, "freq": 82.4, "wet": 0.45})
 		"step":
 			_voices.append({"type": "step", "t": 0.0, "dur": 0.08, "gain": 0.10, "freq": _rng.randf_range(95.0, 140.0), "wet": 0.65})
 		"low_o2":

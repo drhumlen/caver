@@ -420,7 +420,7 @@ func _try_interact() -> void:
 		# Emergency buddy-air transfer refills your O2 tank & swaps fresh headlamp battery!
 		oxygen = MAX_OXYGEN
 		headlamp_energy = MAX_HEADLAMP_ENERGY
-		tool_event.emit("beacon")
+		tool_event.emit("rescue")
 		return
 	var bname := _cave.try_activate_beacon(global_position)
 	if bname != "":
