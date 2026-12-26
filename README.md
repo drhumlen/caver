@@ -6,13 +6,28 @@ Start beneath a starlit aurora sky, descend a claustrophobic spiral tunnel throu
 
 ![Cenote Obscura underwater gameplay in The Great Hollow](docs/screenshot.png)
 
+## Screenshots
+
+| Cave Entrance & Wall Chalk | Aurora Sky & Clearing |
+|---|---|
+| ![Cave entrance with roaring torches, warning signs, and chalk graffiti](docs/entrance.png) | ![Outside karst clearing framed by pine silhouettes and aurora sky](docs/aurora_horizon.png) |
+
+| Crystal Chamber | Deep Flooded Cathedral |
+|---|---|
+| ![Echoing Arch crystal chamber illuminated by headlamp and flares](docs/crystal_chamber.png) | ![Deep underwater exploration inside The Great Hollow](docs/screenshot.png) |
+
 ## Features
 
 - **Procedural Seeded Caves** — Every seed reshapes the entire 3D cavern layout: spiral direction, yaw, width, depth scaling (down past `-100 m`), side tunnels, dry entrance chamber chains (`2–4` rooms), and massive flooded cathedrals (*The Great Hollow* and *The Abyssal Vault*).
 - **6 Distinct Biomes** — *Glacial Fracture*, *Lush Cenote*, *Silt Labyrinth*, *Obsidian Mirror*, *Slate Cavern*, and *Amber Caldera*, each with unique rock dressing, ice/snow/moss, water clarity, fog, and aurora sky palettes.
 - **Pitch-Dark Lighting & Resource Management** —
   - **Headlamp (`0–5`):** Off, `L1 RED` night-vision/stealth, dim-to-high white beams, and `L5 FLOOD`, all drawing from a rechargeable battery.
-  - **Glowsticks (`20` active):** Drop cyan, amber, or rose flares underwater or on land to mark routes; gently brush aside when you swim past.
+  - **Tiered Glowsticks / Flares:** Cycle 4 distinct sizes and light powers with `L1/R1` (or Mouse Wheel / `C`):
+    - **Blue (`XL`, 3 max):** Huge cavern-flooding flare (`36 m` range, refills only on rescue).
+    - **Cyan (`L`, 8 max):** Bright turquoise area marker (`22 m` range).
+    - **Amber (`M`, 14 max):** Balanced warm cave light (`13.5 m` range).
+    - **Pink (`S`, 28 max):** Tiny fast-replenishing trail breadcrumb (`6.2 m` range).
+  - **Environmental Storytelling:** Flickering realistic wooden torches with rising sparks, weathered expedition signs, closed mountain/pine horizons, and light-reactive horror chalk warnings & doodles across cave walls.
 - **Atmospheric Diving Simulation** —
   - Hydrostatic O2 pressure gauge that depletes faster with depth (blue → green → amber → red).
   - Drift currents, slow negative buoyancy, provoked silt-outs near limestone floors, shimmering mid-water haloclines, and swirling seabed sand/pebbles.
@@ -56,7 +71,7 @@ Full native support for **PlayStation DualSense / DualShock** controllers (with 
 | `F` | Headlamp On / Off |
 | `←` / `→` | Headlamp intensity (`0–5`) |
 | `G` | Drop / throw glowstick |
-| `Scroll` / `C` | Cycle glowstick color (`Cyan · Amber · Rose`) |
+| `Scroll` / `C` | Cycle glowstick tier (`Blue XL · Cyan L · Amber M · Pink S`) |
 | `↑` / `↓` or `+` / `-` | Zoom camera (`1st-Person` ↔ `6.2 m`) |
 | `V` / `Tab` | Sonar ping |
 | `E` *(or swim close)* | Rescue / Interact |
