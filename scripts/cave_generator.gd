@@ -11,6 +11,7 @@ var fish: CaveFish
 var crabs: CaveCrabs
 var cave_material: ShaderMaterial
 var water_material: ShaderMaterial
+var halocline_layers: Array[Dictionary] = []
 var beacon_nodes: Array[Dictionary] = []
 var activated_beacons: int = 0
 
@@ -101,8 +102,9 @@ func build_world(seed_value: int = 1337) -> void:
 	water_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water_inst)
 
-	# 5. Dramatic cenote sunbeam god-ray shafts
+	# 5. Dramatic cenote sunbeam god-ray shafts & surreal mid-water halocline layers
 	_build_god_rays()
+	_build_haloclines(tex_wnrm)
 
 	# 6. Procedural dressing (all raycast-anchored to real SDF rock!)
 	_build_cenote_vines(seed_value)
@@ -145,6 +147,46 @@ func set_sonar(origin: Vector3, radius: float, strength: float) -> void:
 		cave_material.set_shader_parameter("sonar_origin", origin)
 		cave_material.set_shader_parameter("sonar_radius", radius)
 		cave_material.set_shader_parameter("sonar_strength", strength)
+
+
+func _build_haloclines(water_nrm: Texture2D) -> void:
+	"""Eerie, glassy salt/freshwater boundary mirrors suspended inside deep chambers (zero self-glow!)."""
+	halocline_layers.clear()
+	var sh := load("res://shaders/halocline.gdshader") as Shader
+	var defs: Array[Dictionary] = [
+		{"pos": sdf.column_world + Vector3(0.0, -0.8, 0.0), "r": 14.5}, # Sunken Column Hall mirror layer
+		{"pos": sdf.bio_world + Vector3(0.0, 2.2, 0.0), "r": 15.0},    # Deep Bio Grotto boundary
+	]
+	for vc in sdf.vast_caverns:
+		defs.append({"pos": vc["center"] + Vector3(0.0, -1.5, 0.0), "r": maxf(vc["radii"].x, vc["radii"].z) * 0.92})
+
+	var container := Node3D.new()
+	container.name = "HaloclineLayers"
+	add_child(container)
+
+	for i in range(defs.size()):
+		var d: Dictionary = defs[i]
+		var r: float = d["r"]
+		var mat := ShaderMaterial.new()
+		mat.shader = sh
+		mat.set_shader_parameter("water_normal", water_nrm)
+		mat.set_shader_parameter("radius", r)
+		mat.set_shader_parameter("layer_tint", Color(0.36, 0.72, 0.76) if theme.water_clarity > 0.45 else Color(0.46, 0.56, 0.36))
+
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(r * 2.0, r * 2.0)
+		pm.subdivide_width = 24
+		pm.subdivide_depth = 24
+
+		var mi := MeshInstance3D.new()
+		mi.name = "Halocline_%d" % i
+		mi.mesh = pm
+		mi.material_override = mat
+		mi.position = d["pos"]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		container.add_child(mi)
+
+		halocline_layers.append({"pos": d["pos"], "r": r})
 
 
 func _build_god_rays() -> void:

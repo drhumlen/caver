@@ -803,12 +803,24 @@ func _physics_process(delta: float) -> void:
 	if _fx_mat:
 		_cur_submerged = lerpf(_cur_submerged, 1.0 if cam_sub else 0.0, clampf(delta * 14.0, 0.0, 1.0))
 		var total_murk := clampf(ambient_murk * 0.65 + silt_level * 0.92, 0.0, 1.0) if cam_sub else 0.0
+		# Smooth oily-glass mixing blur when crossing a deep halocline density layer!
+		var hc_blur := 0.0
+		if cam_sub:
+			var cp := camera.global_position
+			for hl in _cave.halocline_layers:
+				var hp: Vector3 = hl["pos"]
+				var hr: float = hl["r"]
+				if Vector2(cp.x - hp.x, cp.z - hp.z).length() < hr:
+					var dy := absf(cp.y - hp.y)
+					if dy < 1.35:
+						hc_blur = maxf(hc_blur, clampf(1.0 - dy / 1.35, 0.0, 1.0))
 		_fx_mat.set_shader_parameter("submerged", _cur_submerged)
 		_fx_mat.set_shader_parameter("depth_norm", clampf(depth / 52.0, 0.0, 1.0))
 		_fx_mat.set_shader_parameter("low_o2", low_o2)
 		_fx_mat.set_shader_parameter("splash_flash", _splash_flash)
 		_fx_mat.set_shader_parameter("blackout", _blackout)
 		_fx_mat.set_shader_parameter("silt_haze", total_murk)
+		_fx_mat.set_shader_parameter("halocline_blur", hc_blur)
 
 	var zone := _cave.sdf.get_zone_name(global_position)
 	var nearest := _cave.get_nearest_unactivated_beacon(global_position)
