@@ -33,6 +33,7 @@ var oxygen: float = MAX_OXYGEN
 var glowsticks_left: int = MAX_GLOWSTICKS
 var headlamp_energy: float = MAX_HEADLAMP_ENERGY
 var lamp_level: int = 3 # 1=Red, 2=Dim white, 3=Medium, 4=High, 5=Floodlight
+var _prev_lamp_level: int = 3 # Remembered white/flood level for Circle quick-red toggle
 var lamp_on: bool = true
 var max_depth_reached: float = 0.0
 var beam_mode: int = 1 # Kept for compatibility (0=Off, >0=active)
@@ -377,11 +378,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		match event.button_index:
 			JOY_BUTTON_Y: # Triangle: toggle headlamp on/off
 				_toggle_light()
-			JOY_BUTTON_DPAD_RIGHT: # Increase headlamp intensity (1 -> 5)
-				_step_lamp_level(1)
+			JOY_BUTTON_B: # Circle: quick red-light stealth / night-vision toggle (unique)
+				_toggle_red_light()
 			JOY_BUTTON_X: # Square: drop/throw glowstick
 				_throw_glowstick()
-			JOY_BUTTON_DPAD_LEFT: # Decrease headlamp intensity (5 -> 1)
+			JOY_BUTTON_LEFT_SHOULDER: # L1: previous glowstick color
+				_cycle_glow_color(-1)
+			JOY_BUTTON_RIGHT_SHOULDER: # R1: next glowstick color
+				_cycle_glow_color(1)
+			JOY_BUTTON_DPAD_RIGHT: # Increase headlamp intensity (0 -> 5)
+				_step_lamp_level(1)
+			JOY_BUTTON_DPAD_LEFT: # Decrease headlamp intensity (5 -> 0)
 				_step_lamp_level(-1)
 			JOY_BUTTON_RIGHT_STICK: # R3: Sonar Ping
 				_trigger_sonar()
@@ -392,10 +399,25 @@ func _unhandled_input(event: InputEvent) -> void:
 func _toggle_light() -> void:
 	if not lamp_on or lamp_level == 0:
 		if lamp_level == 0:
-			lamp_level = 3
+			lamp_level = _prev_lamp_level
 		lamp_on = true
 	else:
 		lamp_on = false
+	var active_lvl := lamp_level if (lamp_on and headlamp_energy > 0.0) else 0
+	beam_mode = 0 if active_lvl == 0 else (2 if active_lvl >= 5 else 1)
+	diver.set_beam_level(active_lvl, is_submerged)
+	tool_event.emit("light")
+
+
+func _toggle_red_light() -> void:
+	if lamp_on and lamp_level == 1:
+		lamp_level = clampi(_prev_lamp_level, 2, 5)
+	else:
+		if lamp_level >= 2:
+			_prev_lamp_level = lamp_level
+		lamp_level = 1
+		if headlamp_energy > 0.0:
+			lamp_on = true
 	var active_lvl := lamp_level if (lamp_on and headlamp_energy > 0.0) else 0
 	beam_mode = 0 if active_lvl == 0 else (2 if active_lvl >= 5 else 1)
 	diver.set_beam_level(active_lvl, is_submerged)
@@ -408,6 +430,8 @@ func _cycle_beam() -> void:
 
 func _step_lamp_level(dir: int) -> void:
 	lamp_level = clampi(lamp_level + dir, 0, 5)
+	if lamp_level >= 2:
+		_prev_lamp_level = lamp_level
 	if lamp_level == 0:
 		lamp_on = false
 	elif dir > 0 and not lamp_on and headlamp_energy > 0.0:
@@ -542,8 +566,8 @@ func _physics_process(delta: float) -> void:
 
 	var l2 := Input.get_joy_axis(0, JOY_AXIS_TRIGGER_LEFT)
 	var r2 := Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT)
-	var pad_up := Input.is_joy_button_pressed(0, JOY_BUTTON_A) or Input.is_joy_button_pressed(0, JOY_BUTTON_LEFT_SHOULDER) or r2 > 0.25
-	var pad_down := Input.is_joy_button_pressed(0, JOY_BUTTON_B) or Input.is_joy_button_pressed(0, JOY_BUTTON_RIGHT_SHOULDER) or l2 > 0.25
+	var pad_up := Input.is_joy_button_pressed(0, JOY_BUTTON_A) or r2 > 0.15
+	var pad_down := l2 > 0.15
 	var want_up := Input.is_action_pressed("move_up") or pad_up
 	var want_down := Input.is_action_pressed("move_down") or pad_down
 	var sprinting := Input.is_action_pressed("sprint") or Input.is_joy_button_pressed(0, JOY_BUTTON_LEFT_STICK)
@@ -563,10 +587,10 @@ func _physics_process(delta: float) -> void:
 		# Smooth 6DOF underwater cave-diving movement aligned with camera look direction
 		var desired := cam_basis.x * in_vec.x + cam_basis.z * in_vec.y
 		if want_up:
-			var up_amt := maxf(r2, 1.0 if (Input.is_action_pressed("move_up") or Input.is_joy_button_pressed(0, JOY_BUTTON_A) or Input.is_joy_button_pressed(0, JOY_BUTTON_LEFT_SHOULDER)) else 0.0)
+			var up_amt := maxf(r2, 1.0 if (Input.is_action_pressed("move_up") or Input.is_joy_button_pressed(0, JOY_BUTTON_A)) else 0.0)
 			desired += Vector3.UP * (0.88 * up_amt)
 		if want_down:
-			var dn_amt := maxf(l2, 1.0 if (Input.is_action_pressed("move_down") or Input.is_joy_button_pressed(0, JOY_BUTTON_B) or Input.is_joy_button_pressed(0, JOY_BUTTON_RIGHT_SHOULDER)) else 0.0)
+			var dn_amt := maxf(l2, 1.0 if Input.is_action_pressed("move_down") else 0.0)
 			desired -= Vector3.UP * (0.88 * dn_amt)
 		if desired.length_squared() > 1.0:
 			desired = desired.normalized()

@@ -417,14 +417,16 @@ func _draw_dive_hud() -> void:
 			"WASD / L-STICK    Move & swim",
 			"MOUSE / R-STICK   Look (Y-Inv: %s [I])" % ("ON" if _state.get("invert_y", true) else "OFF"),
 			"SPACE / C         Ascend / Dive",
-			"L1,R2,✕ / R1,L2,○ Ascend / Dive (Pad)",
+			"R2,✕ / L2         Ascend / Dive (Pad)",
 			"F / △ · ← / →     Lamp On/Off · 0-5",
-			"G / □ · WHL / C   Glowstick / Color",
+			"○                 Quick Red Lamp",
+			"G / □             Drop glowstick",
+			"WHL / C · L1/R1   Glowstick color",
 			"+ / - · ↑ / ↓     Zoom (to 1st-person)",
 			"V / R3            Sonar ping",
 			"E / Swim close    Rescue / Interact",
 		]
-		_hud_layer.draw_rect(Rect2(pad - 10.0, pad - 6.0, 290.0, lines.size() * 17.0 + 18.0), Color(0.01, 0.025, 0.04, 0.72))
+		_hud_layer.draw_rect(Rect2(pad - 10.0, pad - 6.0, 296.0, lines.size() * 17.0 + 18.0), Color(0.01, 0.025, 0.04, 0.72))
 		_hud_layer.draw_line(Vector2(pad - 10.0, pad - 6.0), Vector2(pad - 10.0, pad + lines.size() * 17.0 + 12.0), C_FAINT, 1.0)
 		for i in range(lines.size()):
 			_t(Vector2(pad + 2.0, pad + 12.0 + i * 17.0), lines[i], 10, C_IVORY)
@@ -486,18 +488,19 @@ func _draw_dive_hud() -> void:
 	var cam_val := "1ST PERSON" if _state.get("is_fp", false) else ("%.1fM" % _state.get("cam_dist", 3.85))
 	var micro_rows := [
 		{"col": _state["glow_color"], "val": "%d %s" % [_state["glowsticks"], _state["glow_color_name"]], "key": "G · □"},
-		{"col": _state["glow_color"], "val": "COLOR", "key": "WHL · C"},
+		{"col": _state["glow_color"], "val": "COLOR", "key": "L1/R1 · C"},
 		{"col": lamp_col, "val": lamp_lbl, "key": "←→ · F/△"},
+		{"col": Color(1.0, 0.28, 0.22), "val": "RED MODE", "key": "○"},
 		{"col": C_MINT if _state["sonar_ready"] else C_MUTED, "val": "SONAR" if _state["sonar_ready"] else "···", "key": "V · R3"},
 		{"col": C_MUTED, "val": cam_val, "key": "+/- · ↑↓"},
 	]
 	var right_edge := s.x - pad - 18.0
-	var key_col_w := 56.0
+	var key_col_w := 64.0
 	var val_right_x := right_edge - key_col_w - 8.0
 	var row_h := 14.0
 	var start_y := s.y - pad - float(micro_rows.size() - 1) * row_h - 2.0
 	# Razor-thin 2px battery bar neatly above the micro-HUD legend
-	var bat_w := 124.0
+	var bat_w := 144.0
 	var bat_x := right_edge - bat_w
 	var bat_y := start_y - 16.0
 	_hud_layer.draw_rect(Rect2(bat_x, bat_y, bat_w, 2.0), Color(1.0, 1.0, 1.0, 0.14))
