@@ -614,11 +614,8 @@ func _build_wall_torches(seed_val: int) -> void:
 	mat_iron.metallic = 0.72
 	mat_iron.roughness = 0.48
 
-	var mat_flame := StandardMaterial3D.new()
-	mat_flame.albedo_color = Color(1.0, 0.72, 0.22)
-	mat_flame.emission_enabled = true
-	mat_flame.emission = Color(1.0, 0.56, 0.12)
-	mat_flame.emission_energy_multiplier = 6.5
+	var flame_shader := load("res://shaders/torch_flame.gdshader") as Shader
+	var spark_tex := PropMeshes.make_soft_dot_texture(16, 0.18)
 
 	var stick_mesh := CylinderMesh.new()
 	stick_mesh.top_radius = 0.036
@@ -629,10 +626,6 @@ func _build_wall_torches(seed_val: int) -> void:
 	ring_mesh.top_radius = 0.048
 	ring_mesh.bottom_radius = 0.048
 	ring_mesh.height = 0.06
-
-	var flame_mesh := SphereMesh.new()
-	flame_mesh.radius = 0.062
-	flame_mesh.height = 0.14
 
 	var container := Node3D.new()
 	container.name = "ExplorerWallTorches"
@@ -682,10 +675,8 @@ func _build_wall_torches(seed_val: int) -> void:
 			collar.rotation_degrees = Vector3(32.0, 0.0, 0.0)
 			root.add_child(collar)
 
-			var flame := MeshInstance3D.new()
-			flame.mesh = flame_mesh
-			flame.material_override = mat_flame
-			flame.position = Vector3(0.0, 0.34, -0.32)
+			var flame := CaveDressing.make_realistic_flame(flame_shader, spark_tex, Vector2(0.24, 0.42), rng.randf_range(0.0, 50.0), 2.5, true)
+			flame.position = Vector3(0.0, 0.30, -0.32)
 			root.add_child(flame)
 
 			var l := OmniLight3D.new()

@@ -486,8 +486,10 @@ func _draw_dive_hud() -> void:
 	var lamp_lbl := ("%s · %d%%" % [lvl_tags[lvl], int(round(bat * 100.0))]) if lamp_on_st else ("NO POWER" if bat <= 0.0 else "OFF · %d%%" % int(round(bat * 100.0)))
 	var lamp_col := (Color(1.0, 0.28, 0.22) if lvl == 1 else (C_AMBER if bat < 0.25 else C_CYAN)) if lamp_on_st else (C_CORAL if bat <= 0.0 else C_MUTED)
 	var cam_val := "1ST PERSON" if _state.get("is_fp", false) else ("%.1fM" % _state.get("cam_dist", 3.85))
+	var g_tag: String = _state.get("glow_color_tag", "L")
+	var g_cnt: int = _state["glowsticks"]
 	var micro_rows := [
-		{"col": _state["glow_color"], "val": "%d %s" % [_state["glowsticks"], _state["glow_color_name"]], "key": "G · □"},
+		{"col": _state["glow_color"], "val": "%d %s · %s" % [g_cnt, _state["glow_color_name"], g_tag], "key": "G · □"},
 		{"col": _state["glow_color"], "val": "COLOR", "key": "L1/R1 · C"},
 		{"col": lamp_col, "val": lamp_lbl, "key": "←→ · F/△"},
 		{"col": Color(1.0, 0.28, 0.22), "val": "RED MODE", "key": "○"},

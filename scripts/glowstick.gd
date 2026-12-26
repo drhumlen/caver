@@ -1,18 +1,31 @@
 class_name Glowstick
 extends RigidBody3D
-## Throwable waterproof cave-diving chemlight with buoyancy drag and local illumination.
+## Throwable waterproof cave-diving torch / chemlight with per-tier size,
+## luminosity, range, buoyancy drag, and local illumination.
 
-var glow_color: Color = Color(0.18, 1.0, 0.78)
+var glow_color: Color = Color(0.14, 1.0, 0.80)
+var base_energy: float = 8.0
 var _light: OmniLight3D
 var _age: float = 0.0
 var _phase: float = 0.0
 
 
-static func create(pos: Vector3, impulse: Vector3, color: Color) -> Glowstick:
+static func create(
+	pos: Vector3,
+	impulse: Vector3,
+	color: Color,
+	stick_radius: float = 0.042,
+	stick_length: float = 0.30,
+	light_energy: float = 8.0,
+	light_range: float = 20.0,
+	emission_mult: float = 6.2
+) -> Glowstick:
 	var gs := Glowstick.new()
 	gs.glow_color = color
+	gs.base_energy = light_energy
 	gs.position = pos
-	gs.mass = 0.25
+	# Heavier feel for huge XL blue flares, feather-light tiny pink trail breadcrumbs
+	gs.mass = clampf(0.14 + stick_length * 0.52, 0.16, 0.42)
 	gs.gravity_scale = 1.0
 	gs.linear_damp = 0.35
 	gs.angular_damp = 0.55
@@ -25,38 +38,40 @@ static func create(pos: Vector3, impulse: Vector3, color: Color) -> Glowstick:
 
 	var col := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.065
-	cap.height = 0.34
+	cap.radius = stick_radius * 1.45
+	cap.height = stick_length + stick_radius * 2.1
 	col.shape = cap
 	gs.add_child(col)
 
 	var mesh := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.036
-	cyl.bottom_radius = 0.036
-	cyl.height = 0.28
-	cyl.radial_segments = 10
+	cyl.top_radius = stick_radius
+	cyl.bottom_radius = stick_radius
+	cyl.height = stick_length
+	cyl.radial_segments = 12
 	mesh.mesh = cyl
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
 	mat.emission_enabled = true
 	mat.emission = color
-	mat.emission_energy_multiplier = 6.2
-	mat.roughness = 0.2
+	mat.emission_energy_multiplier = emission_mult
+	mat.roughness = 0.18
 	mesh.material_override = mat
 	gs.add_child(mesh)
 
-	# Plastic end-caps
+	# Molded dark end-caps scaled to the torch diameter
 	var cap_mat := StandardMaterial3D.new()
-	cap_mat.albedo_color = Color(0.09, 0.1, 0.12)
-	cap_mat.roughness = 0.5
-	for y_off in [-0.145, 0.145]:
+	cap_mat.albedo_color = Color(0.08, 0.09, 0.11)
+	cap_mat.roughness = 0.48
+	var cap_h := clampf(stick_radius * 1.05, 0.026, 0.062)
+	var cap_off := stick_length * 0.5 + cap_h * 0.30
+	for y_off in [-cap_off, cap_off]:
 		var ec := MeshInstance3D.new()
 		var ec_m := CylinderMesh.new()
-		ec_m.top_radius = 0.04
-		ec_m.bottom_radius = 0.04
-		ec_m.height = 0.04
-		ec_m.radial_segments = 8
+		ec_m.top_radius = stick_radius * 1.12
+		ec_m.bottom_radius = stick_radius * 1.12
+		ec_m.height = cap_h
+		ec_m.radial_segments = 10
 		ec.mesh = ec_m
 		ec.material_override = cap_mat
 		ec.position = Vector3(0.0, y_off, 0.0)
@@ -64,9 +79,9 @@ static func create(pos: Vector3, impulse: Vector3, color: Color) -> Glowstick:
 
 	var l := OmniLight3D.new()
 	l.light_color = color
-	l.light_energy = 6.2
-	l.omni_range = 17.5
-	l.omni_attenuation = 1.15
+	l.light_energy = light_energy
+	l.omni_range = light_range
+	l.omni_attenuation = 1.12 if light_energy >= 11.0 else 1.25
 	l.shadow_enabled = false
 	gs.add_child(l)
 	gs._light = l
@@ -79,7 +94,7 @@ static func create(pos: Vector3, impulse: Vector3, color: Color) -> Glowstick:
 func _physics_process(delta: float) -> void:
 	_age += delta
 	if _light:
-		_light.light_energy = 6.0 + 0.42 * sin(_age * 3.8 + _phase)
+		_light.light_energy = base_energy * (0.96 + 0.06 * sin(_age * 3.8 + _phase))
 	# Underwater viscous drag & gentle sinking buoyancy; crisp tumble & settle in dry cave
 	if global_position.y < CaveSDF.WATER_LEVEL:
 		gravity_scale = 0.16

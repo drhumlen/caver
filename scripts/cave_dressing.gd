@@ -76,10 +76,10 @@ func _process(delta: float) -> void:
 	for t in _torches:
 		var ph: float = t["phase"]
 		var base: float = t["base"]
-		var flk := 0.84 + 0.16 * sin(_time * 7.8 + ph) * cos(_time * 13.1 + ph * 0.7)
+		var flk := 0.80 + 0.20 * sin(_time * 8.4 + ph) * cos(_time * 14.3 + ph * 0.7) + 0.08 * sin(_time * 21.0 + ph)
 		(t["light"] as OmniLight3D).light_energy = base * flk
 		var flm: Node3D = t["flame"]
-		flm.scale = Vector3(0.68 + 0.10 * flk, 1.48 + 0.42 * flk, 0.68 + 0.10 * flk)
+		flm.scale = Vector3(0.92 + 0.14 * flk, 0.88 + 0.26 * flk, 0.92 + 0.14 * flk)
 
 
 # ==============================================================================
@@ -294,17 +294,14 @@ func _build_entrance_staging() -> void:
 	mat_iron.albedo_color = Color(0.16, 0.18, 0.20)
 	mat_iron.metallic = 0.72
 	mat_iron.roughness = 0.45
-	var mat_flame := StandardMaterial3D.new()
-	mat_flame.albedo_color = Color(1.0, 0.46, 0.08)
-	mat_flame.emission_enabled = true
-	mat_flame.emission = Color(1.0, 0.38, 0.04)
-	mat_flame.emission_energy_multiplier = 6.2
-
 	var mat_ember := StandardMaterial3D.new()
 	mat_ember.albedo_color = Color(0.18, 0.09, 0.05)
 	mat_ember.emission_enabled = true
 	mat_ember.emission = Color(1.0, 0.24, 0.03)
 	mat_ember.emission_energy_multiplier = 2.6
+
+	var flame_shader := load("res://shaders/torch_flame.gdshader") as Shader
+	var spark_tex := PropMeshes.make_soft_dot_texture(16, 0.18)
 
 	# Standing torches guiding the player from the clearing straight into the dark spiral mouth!
 	var torch_spots := [
@@ -327,9 +324,6 @@ func _build_entrance_staging() -> void:
 	ember_mesh.top_radius = 0.082
 	ember_mesh.bottom_radius = 0.072
 	ember_mesh.height = 0.12
-	var flame_mesh := SphereMesh.new()
-	flame_mesh.radius = 0.085
-	flame_mesh.height = 0.20
 
 	for tp in torch_spots:
 		var floor_p := _snap_to_floor(tp)
@@ -356,22 +350,19 @@ func _build_entrance_staging() -> void:
 		coal.position.y = 1.96
 		tn.add_child(coal)
 
-		var flame := MeshInstance3D.new()
-		flame.mesh = flame_mesh
-		flame.material_override = mat_flame
-		flame.position.y = 2.13
-		flame.scale = Vector3(0.72, 1.55, 0.72)
+		var flame := make_realistic_flame(flame_shader, spark_tex, Vector2(0.36, 0.62), _rng.randf_range(0.0, 50.0), 2.8, true)
+		flame.position = Vector3(0.0, 2.00, 0.0)
 		tn.add_child(flame)
 
 		var l := OmniLight3D.new()
-		l.light_color = Color(1.0, 0.54, 0.16)
-		l.light_energy = 3.0
-		l.omni_range = 14.5
-		l.omni_attenuation = 1.35
-		l.position.y = 2.24
+		l.light_color = Color(1.0, 0.56, 0.18)
+		l.light_energy = 3.2
+		l.omni_range = 15.0
+		l.omni_attenuation = 1.32
+		l.position.y = 2.34
 		l.shadow_enabled = false
 		tn.add_child(l)
-		_torches.append({"light": l, "flame": flame, "base": 3.0, "phase": _rng.randf_range(0.0, TAU)})
+		_torches.append({"light": l, "flame": flame, "base": 3.2, "phase": _rng.randf_range(0.0, TAU)})
 
 	# Subtle rope guide stakes leading from spawn side toward the mouth
 	var rope_pts: Array[Vector3] = [
@@ -416,6 +407,59 @@ func _build_entrance_staging() -> void:
 		["RESCUE LINE IN"],
 		Color(0.88, 0.92, 0.86), false, mat_wood
 	)
+
+
+static func make_realistic_flame(flame_shader: Shader, spark_tex: Texture2D, card_size: Vector2, time_off: float, intensity: float = 2.6, with_sparks: bool = true) -> Node3D:
+	"""Crossed 3-card procedural flickering fire flame with optional rising orange ember sparks."""
+	var holder := Node3D.new()
+	var mat := ShaderMaterial.new()
+	mat.shader = flame_shader
+	mat.set_shader_parameter("time_offset", time_off)
+	mat.set_shader_parameter("intensity", intensity)
+
+	var qm := QuadMesh.new()
+	qm.size = card_size
+	for ang_deg in [0.0, 60.0, 120.0]:
+		var card := MeshInstance3D.new()
+		card.mesh = qm
+		card.material_override = mat
+		card.position = Vector3(0.0, card_size.y * 0.42, 0.0)
+		card.rotation_degrees = Vector3(0.0, ang_deg, 0.0)
+		card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(card)
+
+	if with_sparks:
+		var sparks := GPUParticles3D.new()
+		sparks.amount = 14
+		sparks.lifetime = 1.45
+		sparks.preprocess = 0.6
+		sparks.position = Vector3(0.0, card_size.y * 0.48, 0.0)
+		var pm := ParticleProcessMaterial.new()
+		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+		pm.emission_sphere_radius = card_size.x * 0.22
+		pm.direction = Vector3(0.0, 1.0, 0.0)
+		pm.spread = 22.0
+		pm.gravity = Vector3(0.0, 0.42, 0.0)
+		pm.initial_velocity_min = 0.35
+		pm.initial_velocity_max = 0.85
+		pm.scale_min = 0.55
+		pm.scale_max = 1.25
+		pm.color = Color(1.0, 0.56, 0.14, 0.92)
+		sparks.process_material = pm
+
+		var sm := StandardMaterial3D.new()
+		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		sm.albedo_texture = spark_tex
+		sm.albedo_color = Color(1.0, 0.62, 0.18, 0.95)
+		var sqm := QuadMesh.new()
+		sqm.size = Vector2(0.036, 0.036)
+		sqm.material = sm
+		sparks.draw_pass_1 = sqm
+		holder.add_child(sparks)
+	return holder
 
 
 func _snap_to_floor(approx: Vector3) -> Vector3:

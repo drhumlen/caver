@@ -37,15 +37,25 @@ var _prev_lamp_level: int = 3 # Remembered white/flood level for Circle quick-re
 var lamp_on: bool = true
 var max_depth_reached: float = 0.0
 var beam_mode: int = 1 # Kept for compatibility (0=Off, >0=active)
-var active_glow_color_idx: int = 0
+# Distinct torch/glowstick tiers: rare ultra-bright Blue XL flares down to plentiful tiny Pink trail markers!
+const GLOW_TYPES := [
+	{"name": "BLUE", "tag": "XL", "col": Color(0.22, 0.54, 1.0), "max": 3, "radius": 0.058, "length": 0.44, "energy": 16.5, "range": 36.0, "emit": 9.0, "regen": 0.0},
+	{"name": "CYAN", "tag": "L", "col": Color(0.14, 1.0, 0.80), "max": 8, "radius": 0.044, "length": 0.34, "energy": 8.6, "range": 22.0, "emit": 6.8, "regen": 12.0},
+	{"name": "AMBER", "tag": "M", "col": Color(1.0, 0.62, 0.16), "max": 14, "radius": 0.034, "length": 0.25, "energy": 4.8, "range": 13.5, "emit": 5.0, "regen": 7.5},
+	{"name": "PINK", "tag": "S", "col": Color(1.0, 0.32, 0.72), "max": 28, "radius": 0.023, "length": 0.16, "energy": 2.0, "range": 6.2, "emit": 3.8, "regen": 3.2},
+]
+var glow_counts: Array[int] = [3, 8, 14, 28]
+var _glow_regen_timers: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var active_glow_color_idx: int = 1 # Start on bright Cyan; L1/R1 flips to Blue XL / Amber M / Pink S!
 var invert_controller_y: bool = true
 
 var glow_colors: Array[Color] = [
-	Color(0.14, 1.0, 0.80), # Cyan
-	Color(1.0, 0.62, 0.16), # Amber
-	Color(1.0, 0.30, 0.72), # Rose
+	Color(0.22, 0.54, 1.0), # Blue XL
+	Color(0.14, 1.0, 0.80), # Cyan L
+	Color(1.0, 0.62, 0.16), # Amber M
+	Color(1.0, 0.32, 0.72), # Pink S
 ]
-var glow_color_names: Array[String] = ["CYAN", "AMBER", "ROSE"]
+var glow_color_names: Array[String] = ["BLUE", "CYAN", "AMBER", "PINK"]
 
 var diver: DiverModel
 var camera_rig: Node3D
@@ -443,14 +453,18 @@ func _step_lamp_level(dir: int) -> void:
 
 
 func _cycle_glow_color(dir: int) -> void:
-	active_glow_color_idx = (active_glow_color_idx + dir + glow_colors.size()) % glow_colors.size()
+	active_glow_color_idx = (active_glow_color_idx + dir + GLOW_TYPES.size()) % GLOW_TYPES.size()
+	glowsticks_left = glow_counts[active_glow_color_idx]
 
 
 func _try_interact() -> void:
 	if _rescue and _rescue.try_rescue(global_position):
-		# Emergency buddy-air transfer refills your O2 tank & swaps fresh headlamp battery!
+		# Emergency buddy-air transfer refills O2, headlamp battery & all flare tiers (incl. rare Blue XL)!
 		oxygen = MAX_OXYGEN
 		headlamp_energy = MAX_HEADLAMP_ENERGY
+		for gi in range(GLOW_TYPES.size()):
+			glow_counts[gi] = int(GLOW_TYPES[gi]["max"])
+		glowsticks_left = glow_counts[active_glow_color_idx]
 		tool_event.emit("rescue")
 		return
 	var bname := _cave.try_activate_beacon(global_position)
@@ -474,10 +488,15 @@ func _stick_vec(axis_x: int, axis_y: int) -> Vector2:
 func _throw_glowstick() -> void:
 	if _glow_cooldown > 0.0:
 		return
-	if glowsticks_left <= 0:
-		glowsticks_left = 1 # Never leave the diver stranded without markers!
-	_glow_cooldown = 0.28
-	glowsticks_left = maxi(0, glowsticks_left - 1)
+	var idx := active_glow_color_idx
+	if glow_counts[idx] <= 0:
+		# Soft click feedback when this torch tier is depleted (switch with L1/R1 or Wheel!)
+		tool_event.emit("flicker")
+		return
+	_glow_cooldown = 0.24
+	glow_counts[idx] = maxi(0, glow_counts[idx] - 1)
+	glowsticks_left = glow_counts[idx]
+	var cfg: Dictionary = GLOW_TYPES[idx]
 	var dir := -camera.global_transform.basis.z
 	dir.y = clampf(dir.y, -0.7, 0.65)
 	dir = dir.normalized()
@@ -488,10 +507,19 @@ func _throw_glowstick() -> void:
 	var spawn_dist := clampf(hit["dist"] - 0.22, 0.18, 0.72) if hit["hit"] else 0.72
 	var spawn_p := origin + dir * spawn_dist
 
-	# Toss cleanly in both dry cave air and underwater so glowsticks illuminate ahead!
-	var throw_speed := 4.4 if is_submerged else 5.2
+	# Toss cleanly in both dry cave air and underwater; tiny pink markers toss effortlessly!
+	var throw_speed := (4.6 if is_submerged else 5.4) + (0.6 if idx == 3 else (-0.4 if idx == 0 else 0.0))
 	var lift := Vector3.UP * (0.65 if is_submerged else 1.35)
-	var gs := Glowstick.create(spawn_p, dir * throw_speed + lift + velocity * 0.25, glow_colors[active_glow_color_idx])
+	var gs := Glowstick.create(
+		spawn_p,
+		dir * throw_speed + lift + velocity * 0.25,
+		cfg["col"],
+		float(cfg["radius"]),
+		float(cfg["length"]),
+		float(cfg["energy"]),
+		float(cfg["range"]),
+		float(cfg["emit"])
+	)
 	get_parent().add_child(gs)
 	tool_event.emit("glowstick")
 
@@ -515,12 +543,17 @@ func _physics_process(delta: float) -> void:
 
 	if _glow_cooldown > 0.0:
 		_glow_cooldown = maxf(0.0, _glow_cooldown - delta)
-	# Gentle glowstick refill up to cap of 20
-	if glowsticks_left < MAX_GLOWSTICKS:
-		_glow_regen_timer += delta
-		if _glow_regen_timer >= (1.8 if not is_submerged else 4.2):
-			_glow_regen_timer = 0.0
-			glowsticks_left += 1
+	# Per-tier regeneration (BLUE XL stays rare with 0 regen; PINK trails replenish steadily!)
+	for gi in range(GLOW_TYPES.size()):
+		var regen_t: float = float(GLOW_TYPES[gi]["regen"])
+		var max_c: int = int(GLOW_TYPES[gi]["max"])
+		if regen_t > 0.0 and glow_counts[gi] < max_c:
+			_glow_regen_timers[gi] += delta
+			var interval := regen_t * (1.0 if not is_submerged else 1.35)
+			if _glow_regen_timers[gi] >= interval:
+				_glow_regen_timers[gi] = 0.0
+				glow_counts[gi] += 1
+	glowsticks_left = glow_counts[active_glow_color_idx]
 
 	# Headlamp energy resource drain (1=red very slow -> 5=flood fast); recharges at surface air!
 	if is_submerged:
@@ -887,8 +920,11 @@ func _physics_process(delta: float) -> void:
 		"submerged": is_submerged,
 		"zone": zone,
 		"heading_deg": fposmod(rad_to_deg(-_yaw), 360.0),
-		"glowsticks": glowsticks_left,
+		"glowsticks": glow_counts[active_glow_color_idx],
+		"glow_color_idx": active_glow_color_idx,
+		"glow_counts": glow_counts,
 		"glow_color_name": glow_color_names[active_glow_color_idx],
+		"glow_color_tag": GLOW_TYPES[active_glow_color_idx]["tag"],
 		"glow_color": glow_colors[active_glow_color_idx],
 		"beam_mode": beam_mode,
 		"lamp_level": lamp_level,

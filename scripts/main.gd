@@ -100,7 +100,7 @@ func _ready() -> void:
 	_player.respawned.connect(_on_respawned)
 
 	# Drop a starter cyan glowstick right beside the player OUTSIDE the cave entrance
-	var starter_gs := Glowstick.create(Vector3(1.1, 10.6, 26.2), Vector3(0.0, 0.0, 0.0), Color(0.14, 1.0, 0.80))
+	var starter_gs := Glowstick.create(Vector3(1.1, 10.6, 26.2), Vector3(0.0, 0.0, 0.0), Color(0.14, 1.0, 0.80), 0.044, 0.34, 8.6, 22.0, 6.8)
 	add_child(starter_gs)
 
 	# Procedural audio engine
