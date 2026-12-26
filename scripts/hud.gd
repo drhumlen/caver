@@ -418,9 +418,9 @@ func _draw_dive_hud() -> void:
 			"MOUSE / R-STICK   Look (Y-Inv: %s [I])" % ("ON" if _state.get("invert_y", true) else "OFF"),
 			"SPACE / C         Ascend / Dive",
 			"L1,R2,✕ / R1,L2,○ Ascend / Dive (Pad)",
-			"F / R · △ / →     Headlamp / Mode",
-			"G / □ · Wheel / ← Glowstick / Color",
-			"+ / - · ↑ / ↓     Camera distance",
+			"F / △ · ← / →     Lamp On/Off · 1-5",
+			"G / □ · WHL / C   Glowstick / Color",
+			"+ / - · ↑ / ↓     Zoom (to 1st-person)",
 			"V / R3            Sonar ping",
 			"E / Swim close    Rescue / Interact",
 		]
@@ -476,20 +476,32 @@ func _draw_dive_hud() -> void:
 		_hud_layer.draw_rect(Rect2(bx, by, bw, 3.0), Color(1.0, 1.0, 1.0, 0.12))
 		_hud_layer.draw_rect(Rect2(bx, by, bw * ox_pct, 3.0), ox_col)
 
-	# 5. Bottom-Right: tiny, delicate right-aligned action legend (zero boxes, soft opacity!)
-	var beam_names := ["OFF", "SPOT", "FLOOD"]
+	# 5. Bottom-Right: tiny, delicate right-aligned action legend + headlamp battery meter
+	var lvl: int = _state.get("lamp_level", 3)
+	var bat: float = clampf(_state.get("headlamp_energy", 1.0), 0.0, 1.0)
+	var lamp_on_st: bool = _state.get("lamp_on", true) and bat > 0.0
+	var lvl_tags := ["OFF", "L1 RED", "L2 DIM", "L3 MED", "L4 HIGH", "L5 FLOOD"]
+	var lamp_lbl := ("%s · %d%%" % [lvl_tags[lvl], int(round(bat * 100.0))]) if lamp_on_st else ("NO POWER" if bat <= 0.0 else "OFF · %d%%" % int(round(bat * 100.0)))
+	var lamp_col := (Color(1.0, 0.28, 0.22) if lvl == 1 else (C_AMBER if bat < 0.25 else C_CYAN)) if lamp_on_st else (C_CORAL if bat <= 0.0 else C_MUTED)
+	var cam_val := "1ST PERSON" if _state.get("is_fp", false) else ("%.1fM" % _state.get("cam_dist", 3.85))
 	var micro_rows := [
 		{"col": _state["glow_color"], "val": "%d %s" % [_state["glowsticks"], _state["glow_color_name"]], "key": "G · □"},
-		{"col": _state["glow_color"], "val": "COLOR", "key": "WHL · ←"},
-		{"col": C_CYAN if _state["beam_mode"] > 0 else C_MUTED, "val": beam_names[_state["beam_mode"]], "key": "F/R · △/→"},
+		{"col": _state["glow_color"], "val": "COLOR", "key": "WHL · C"},
+		{"col": lamp_col, "val": lamp_lbl, "key": "←→ · F/△"},
 		{"col": C_MINT if _state["sonar_ready"] else C_MUTED, "val": "SONAR" if _state["sonar_ready"] else "···", "key": "V · R3"},
-		{"col": C_MUTED, "val": "%.1fM" % _state.get("cam_dist", 3.85), "key": "+/- · ↑↓"},
+		{"col": C_MUTED, "val": cam_val, "key": "+/- · ↑↓"},
 	]
 	var right_edge := s.x - pad - 18.0
 	var key_col_w := 56.0
 	var val_right_x := right_edge - key_col_w - 8.0
 	var row_h := 14.0
 	var start_y := s.y - pad - float(micro_rows.size() - 1) * row_h - 2.0
+	# Razor-thin 2px battery bar neatly above the micro-HUD legend
+	var bat_w := 124.0
+	var bat_x := right_edge - bat_w
+	var bat_y := start_y - 16.0
+	_hud_layer.draw_rect(Rect2(bat_x, bat_y, bat_w, 2.0), Color(1.0, 1.0, 1.0, 0.14))
+	_hud_layer.draw_rect(Rect2(bat_x, bat_y, bat_w * bat, 2.0), lamp_col)
 	for i in range(micro_rows.size()):
 		var r: Dictionary = micro_rows[i]
 		var ry := start_y + float(i) * row_h

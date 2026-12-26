@@ -19,6 +19,10 @@ const SWIM_SPEED: float = 5.2
 const SWIM_FAST_SPEED: float = 8.0
 const GRAVITY: float = 13.5
 const MAX_OXYGEN: float = 330.0
+const MAX_GLOWSTICKS: int = 20
+const MAX_HEADLAMP_ENERGY: float = 100.0
+# Drain per second for headlamp levels 1 (red), 2 (dim), 3 (med), 4 (high), 5 (flood)
+const LAMP_DRAIN := [0.0, 0.18, 0.38, 0.78, 1.50, 2.85]
 const MOUSE_SENS: float = 0.0028
 const PAD_LOOK_SENS: float = 2.85
 const PAD_DEADZONE: float = 0.14
@@ -26,9 +30,12 @@ const PAD_DEADZONE: float = 0.14
 var active: bool = false
 var is_submerged: bool = false
 var oxygen: float = MAX_OXYGEN
-var glowsticks_left: int = 40
+var glowsticks_left: int = MAX_GLOWSTICKS
+var headlamp_energy: float = MAX_HEADLAMP_ENERGY
+var lamp_level: int = 3 # 1=Red, 2=Dim white, 3=Medium, 4=High, 5=Floodlight
+var lamp_on: bool = true
 var max_depth_reached: float = 0.0
-var beam_mode: int = 1 # 0=Off, 1=Spot (enabled by default), 2=Flood
+var beam_mode: int = 1 # Kept for compatibility (0=Off, >0=active)
 var active_glow_color_idx: int = 0
 var invert_controller_y: bool = true
 
@@ -59,8 +66,9 @@ var _yaw: float = 0.0
 var _smooth_pitch: float = -0.24
 var _smooth_yaw: float = 0.0
 var _cam_dist: float = 3.85
-const CAM_DIST_MIN: float = 1.65
+const CAM_DIST_MIN: float = 0.0
 const CAM_DIST_MAX: float = 6.20
+var _is_fp: bool = false
 var _spawn_pos: Vector3 = CaveSDF.SPAWN_POS
 var _glow_cooldown: float = 0.0
 var _glow_regen_timer: float = 0.0
@@ -145,7 +153,7 @@ func setup(cave: CaveGenerator, fx_material: ShaderMaterial, rescue: RescueMissi
 	spring_arm.add_child(camera)
 
 	_setup_particles()
-	diver.set_beam_mode(beam_mode, false)
+	diver.set_beam_level(lamp_level if lamp_on else 0, false)
 	_apply_rig_rotation()
 
 
@@ -336,9 +344,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			invert_controller_y = not invert_controller_y
 			tool_event.emit("light")
 		elif event.keycode == KEY_EQUAL or event.keycode == KEY_KP_ADD:
-			_cam_dist = clampf(_cam_dist - 0.5, CAM_DIST_MIN, CAM_DIST_MAX)
+			_cam_dist = clampf(_cam_dist - 0.55, CAM_DIST_MIN, CAM_DIST_MAX)
 		elif event.keycode == KEY_MINUS or event.keycode == KEY_KP_SUBTRACT:
-			_cam_dist = clampf(_cam_dist + 0.5, CAM_DIST_MIN, CAM_DIST_MAX)
+			_cam_dist = clampf(_cam_dist + 0.55, CAM_DIST_MIN, CAM_DIST_MAX)
+		elif event.keycode == KEY_LEFT:
+			_step_lamp_level(-1)
+		elif event.keycode == KEY_RIGHT:
+			_step_lamp_level(1)
+		elif event.keycode == KEY_C:
+			_cycle_glow_color(1)
 
 	if event.is_action_pressed("toggle_light"):
 		_toggle_light()
@@ -361,14 +375,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	# === PS5 DualSense / Standard Gamepad Buttons ===
 	if event is InputEventJoypadButton and event.pressed:
 		match event.button_index:
-			JOY_BUTTON_Y: # Triangle: toggle headlamp
+			JOY_BUTTON_Y: # Triangle: toggle headlamp on/off
 				_toggle_light()
-			JOY_BUTTON_DPAD_RIGHT: # Cycle Spot / Flood / Off
-				_cycle_beam()
+			JOY_BUTTON_DPAD_RIGHT: # Increase headlamp intensity (1 -> 5)
+				_step_lamp_level(1)
 			JOY_BUTTON_X: # Square: drop/throw glowstick
 				_throw_glowstick()
-			JOY_BUTTON_DPAD_LEFT: # Cycle glowstick color
-				_cycle_glow_color(1)
+			JOY_BUTTON_DPAD_LEFT: # Decrease headlamp intensity (5 -> 1)
+				_step_lamp_level(-1)
 			JOY_BUTTON_RIGHT_STICK: # R3: Sonar Ping
 				_trigger_sonar()
 			JOY_BUTTON_BACK, JOY_BUTTON_TOUCHPAD: # Share / Touchpad click: Rescue / Activate Beacon
@@ -376,14 +390,24 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _toggle_light() -> void:
-	beam_mode = 0 if beam_mode > 0 else 1
-	diver.set_beam_mode(beam_mode, is_submerged)
+	lamp_on = not lamp_on
+	var active_lvl := lamp_level if (lamp_on and headlamp_energy > 0.0) else 0
+	beam_mode = 0 if active_lvl == 0 else (2 if active_lvl >= 5 else 1)
+	diver.set_beam_level(active_lvl, is_submerged)
 	tool_event.emit("light")
 
 
 func _cycle_beam() -> void:
-	beam_mode = (beam_mode + 1) % 3
-	diver.set_beam_mode(beam_mode, is_submerged)
+	_step_lamp_level(1 if lamp_level < 5 else -4)
+
+
+func _step_lamp_level(dir: int) -> void:
+	lamp_level = clampi(lamp_level + dir, 1, 5)
+	if dir > 0 and not lamp_on and headlamp_energy > 0.0:
+		lamp_on = true
+	var active_lvl := lamp_level if (lamp_on and headlamp_energy > 0.0) else 0
+	beam_mode = 0 if active_lvl == 0 else (2 if active_lvl >= 5 else 1)
+	diver.set_beam_level(active_lvl, is_submerged)
 	tool_event.emit("light")
 
 
@@ -393,8 +417,9 @@ func _cycle_glow_color(dir: int) -> void:
 
 func _try_interact() -> void:
 	if _rescue and _rescue.try_rescue(global_position):
-		# Emergency buddy-air transfer refills your O2 tank for the ascent!
+		# Emergency buddy-air transfer refills your O2 tank & swaps fresh headlamp battery!
 		oxygen = MAX_OXYGEN
+		headlamp_energy = MAX_HEADLAMP_ENERGY
 		tool_event.emit("beacon")
 		return
 	var bname := _cave.try_activate_beacon(global_position)
@@ -459,12 +484,28 @@ func _physics_process(delta: float) -> void:
 
 	if _glow_cooldown > 0.0:
 		_glow_cooldown = maxf(0.0, _glow_cooldown - delta)
-	# Fast glowstick refill so explorers can always navigate pitch-dark tunnels
-	if glowsticks_left < 40:
+	# Gentle glowstick refill up to cap of 20
+	if glowsticks_left < MAX_GLOWSTICKS:
 		_glow_regen_timer += delta
-		if _glow_regen_timer >= (1.4 if not is_submerged else 3.2):
+		if _glow_regen_timer >= (1.8 if not is_submerged else 4.2):
 			_glow_regen_timer = 0.0
 			glowsticks_left += 1
+
+	# Headlamp energy resource drain (1=red very slow -> 5=flood fast); recharges at surface air!
+	if is_submerged:
+		if lamp_on and headlamp_energy > 0.0:
+			headlamp_energy = maxf(0.0, headlamp_energy - float(LAMP_DRAIN[lamp_level]) * delta)
+			if headlamp_energy <= 0.0:
+				beam_mode = 0
+				diver.set_beam_level(0, is_submerged)
+				tool_event.emit("flicker")
+	else:
+		if headlamp_energy < MAX_HEADLAMP_ENERGY:
+			var was_empty := headlamp_energy <= 0.0
+			headlamp_energy = minf(MAX_HEADLAMP_ENERGY, headlamp_energy + 18.0 * delta)
+			if was_empty and lamp_on and headlamp_energy > 4.0:
+				beam_mode = 2 if lamp_level >= 5 else 1
+				diver.set_beam_level(lamp_level, is_submerged)
 
 	# === PS5 Right Stick Look (with INVERTED Y AXIS!) ===
 	var r_stick := _stick_vec(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
@@ -474,11 +515,11 @@ func _physics_process(delta: float) -> void:
 		var y_sign := 1.0 if invert_controller_y else -1.0
 		_pitch = clampf(_pitch + r_stick.y * y_sign * PAD_LOOK_SENS * 0.9 * delta, -1.42, 1.35)
 
-	# D-Pad Up / Down smoothly adjust camera distance (nearness to diver)
-	if Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_UP):
-		_cam_dist = clampf(_cam_dist - 3.0 * delta, CAM_DIST_MIN, CAM_DIST_MAX)
-	elif Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_DOWN):
-		_cam_dist = clampf(_cam_dist + 3.0 * delta, CAM_DIST_MIN, CAM_DIST_MAX)
+	# D-Pad Up / Down or Arrow Up / Down smoothly zoom camera (all the way into 1st person!)
+	if Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_UP) or Input.is_key_pressed(KEY_UP):
+		_cam_dist = clampf(_cam_dist - 3.2 * delta, CAM_DIST_MIN, CAM_DIST_MAX)
+	elif Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_DOWN) or Input.is_key_pressed(KEY_DOWN):
+		_cam_dist = clampf(_cam_dist + 3.2 * delta, CAM_DIST_MIN, CAM_DIST_MAX)
 
 	# Silky camera rig damping for smooth orbiting
 	_smooth_yaw = lerp_angle(_smooth_yaw, _yaw, clampf(delta * 18.0, 0.0, 1.0))
@@ -506,7 +547,7 @@ func _physics_process(delta: float) -> void:
 	if now_submerged != is_submerged:
 		is_submerged = now_submerged
 		_splash_flash = 0.85
-		diver.set_beam_mode(beam_mode, is_submerged)
+		diver.set_beam_level(lamp_level if (lamp_on and headlamp_energy > 0.0) else 0, is_submerged)
 		splash_occurred.emit(is_submerged)
 
 	var cam_basis := camera.global_transform.basis
@@ -555,7 +596,16 @@ func _physics_process(delta: float) -> void:
 			diver.rotation.y = lerp_angle(diver.rotation.y, _smooth_yaw, clampf(delta * 7.2, 0.0, 1.0))
 
 		camera.fov = lerpf(camera.fov, 76.0 if sprinting else 70.0, delta * 4.0)
-		spring_arm.spring_length = lerpf(spring_arm.spring_length, _cam_dist + (0.35 if sprinting else 0.0), delta * 6.0)
+		# Smooth 3rd-person -> 1st-person zoom transition keeping the diver's rig & lights alive!
+		var target_len := _cam_dist + (0.30 if (sprinting and _cam_dist > 0.85) else 0.0)
+		spring_arm.spring_length = lerpf(spring_arm.spring_length, target_len, delta * 8.0)
+		var fp_blend := clampf((0.90 - spring_arm.spring_length) / 0.72, 0.0, 1.0)
+		spring_arm.position = Vector3(0.18, 0.18, 0.0).lerp(Vector3.ZERO, fp_blend)
+		camera_rig.position = Vector3(0.0, 0.60, 0.0).lerp(Vector3(0.0, 0.42, 0.0), fp_blend)
+		_is_fp = spring_arm.spring_length < 0.62
+		diver.set_first_person(_is_fp)
+		if _is_fp:
+			diver.rotation.y = lerp_angle(diver.rotation.y, _smooth_yaw, clampf(delta * 16.0, 0.0, 1.0))
 
 		# Drain oxygen — hydrostatic pressure compresses gas so deeper dives consume O2 faster!
 		var depth_now := maxf(CaveSDF.WATER_LEVEL - global_position.y, 0.0)
@@ -646,7 +696,15 @@ func _physics_process(delta: float) -> void:
 			diver.rotation.y = lerp_angle(diver.rotation.y, move_yaw, clampf(delta * 9.0, 0.0, 1.0))
 
 		camera.fov = lerpf(camera.fov, 76.0 if sprinting and move_dir.length() > 0.2 else 72.0, delta * 5.0)
-		spring_arm.spring_length = lerpf(spring_arm.spring_length, _cam_dist, delta * 6.0)
+		# Smooth 3rd-person -> 1st-person zoom transition on land too!
+		spring_arm.spring_length = lerpf(spring_arm.spring_length, _cam_dist, delta * 8.0)
+		var fp_blend := clampf((0.90 - spring_arm.spring_length) / 0.72, 0.0, 1.0)
+		spring_arm.position = Vector3(0.18, 0.18, 0.0).lerp(Vector3.ZERO, fp_blend)
+		camera_rig.position = Vector3(0.0, 0.60, 0.0).lerp(Vector3(0.0, 0.42, 0.0), fp_blend)
+		_is_fp = spring_arm.spring_length < 0.62
+		diver.set_first_person(_is_fp)
+		if _is_fp:
+			diver.rotation.y = lerp_angle(diver.rotation.y, _smooth_yaw, clampf(delta * 16.0, 0.0, 1.0))
 		_bubbles.emitting = false
 		_silt.emitting = false
 		if _sand_swirl:
@@ -790,6 +848,10 @@ func _physics_process(delta: float) -> void:
 		"glow_color_name": glow_color_names[active_glow_color_idx],
 		"glow_color": glow_colors[active_glow_color_idx],
 		"beam_mode": beam_mode,
+		"lamp_level": lamp_level,
+		"lamp_on": lamp_on,
+		"headlamp_energy": headlamp_energy / MAX_HEADLAMP_ENERGY,
+		"is_fp": _is_fp,
 		"cam_dist": _cam_dist,
 		"sonar_ready": _sonar_cooldown <= 0.0,
 		"sonar_hint": _sonar_hint_timer > 0.0,

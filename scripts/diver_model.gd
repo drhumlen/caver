@@ -40,10 +40,12 @@ var _cur_pitch: float = -0.2
 var _cur_bank: float = 0.0
 var _cur_move: float = 0.0
 var _breath_time: float = 0.0
-var _lamp_base_energy: float = 24.0
-var _lamp_base_cone: float = 0.20
-var _lamp_base_lens: float = 9.0
-var _lamp_mode_cur: int = 1
+var _lamp_base_energy: float = 15.0
+var _lamp_base_cone: float = 0.14
+var _lamp_base_lens: float = 7.0
+var _lamp_base_color: Color = Color(0.92, 0.97, 1.0)
+var _lamp_mode_cur: int = 3
+var _is_fp: bool = false
 var _flicker_t: float = 0.0
 var _flicker_dip: float = 1.0
 var _next_flicker_in: float = 4.5
@@ -383,44 +385,117 @@ func _build_leg(side: float, mat_suit: Material, mat_pad: Material, mat_fin: Mat
 	return {"thigh": thigh, "shin": shin, "fin": fin}
 
 
+func set_first_person(enabled: bool) -> void:
+	"""Hide diver body/head meshes in 1st-person while keeping headlamp SpotLight3D & bubbles active!"""
+	if _is_fp == enabled:
+		return
+	_is_fp = enabled
+	_set_meshes_visible(_body_pivot, not enabled)
+	if enabled:
+		beam_cone.visible = false
+	elif _lamp_mode_cur > 0:
+		beam_cone.visible = true
+
+
+func _set_meshes_visible(node: Node, vis: bool) -> void:
+	for ch in node.get_children():
+		if ch is MeshInstance3D:
+			if ch == beam_cone:
+				continue
+			ch.visible = vis
+		_set_meshes_visible(ch, vis)
+
+
 func set_beam_mode(mode: int, submerged: bool) -> void:
-	_lamp_mode_cur = mode
-	match mode:
-		0: # Off
+	# Back-compat mapping: 0=Off, 1=Mid white (L3), 2=Flood (L5)
+	var lvl := 0 if mode <= 0 else (3 if mode == 1 else 5)
+	set_beam_level(lvl, submerged)
+
+
+func set_beam_level(level: int, submerged: bool) -> void:
+	"""5-level headlamp: 0=Off, 1=Red only, 2=Dim white, 3=Medium, 4=High, 5=Floodlight."""
+	var lvl := clampi(level, 0, 5)
+	_lamp_mode_cur = lvl
+	var cone_mul := 1.0 if submerged else 0.55
+	match lvl:
+		0: # Off / depleted
 			headlamp.visible = false
 			beam_cone.visible = false
-			fill_light.light_energy = 0.22
-			fill_light.omni_range = 2.6
+			fill_light.light_energy = 0.08
+			fill_light.omni_range = 2.0
 			_lamp_base_energy = 0.0
-			_lamp_base_lens = 0.2
-			_lamp_lens_mat.emission_energy_multiplier = 0.2
-		1: # High-power focused spot beam
+			_lamp_base_lens = 0.1
+			_lamp_base_cone = 0.0
+			_lamp_base_color = Color(0.92, 0.97, 1.0)
+		1: # Level 1: Stealth red night-vision light only (slightly boosted to cut through blue water absorption)
+			headlamp.visible = true
+			headlamp.spot_angle = 44.0
+			headlamp.spot_range = 28.0
+			_lamp_base_color = Color(1.0, 0.14, 0.08)
+			_lamp_base_energy = 9.5
+			_lamp_base_lens = 4.2
+			_lamp_base_cone = 0.07 * cone_mul
+			beam_cone.scale = Vector3(1.15, 0.65, 1.15)
+			fill_light.light_color = Color(1.0, 0.16, 0.10)
+			fill_light.light_energy = 0.42
+			fill_light.omni_range = 4.2
+		2: # Level 2: Quite dim white light
+			headlamp.visible = true
+			headlamp.spot_angle = 36.0
+			headlamp.spot_range = 32.0
+			_lamp_base_color = Color(0.84, 0.92, 1.0)
+			_lamp_base_energy = 7.5
+			_lamp_base_lens = 4.2
+			_lamp_base_cone = 0.075 * cone_mul
+			beam_cone.scale = Vector3(0.95, 0.78, 0.95)
+			fill_light.light_color = Color(0.84, 0.92, 1.0)
+			fill_light.light_energy = 0.28
+			fill_light.omni_range = 3.8
+		3: # Level 3: Balanced standard white spot
 			headlamp.visible = true
 			headlamp.spot_angle = 34.0
-			headlamp.spot_range = 58.0
-			_lamp_base_energy = 24.0
-			headlamp.light_energy = _lamp_base_energy
-			beam_cone.visible = true
-			beam_cone.scale = Vector3(1.0, 1.0, 1.0)
-			fill_light.light_energy = 0.55
-			fill_light.omni_range = 4.6
-			_lamp_base_lens = 9.0
-			_lamp_lens_mat.emission_energy_multiplier = _lamp_base_lens
-		2: # High-power wide flood beam
-			headlamp.visible = true
-			headlamp.spot_angle = 58.0
-			headlamp.spot_range = 38.0
-			_lamp_base_energy = 16.0
-			headlamp.light_energy = _lamp_base_energy
-			beam_cone.visible = true
-			beam_cone.scale = Vector3(1.62, 0.78, 1.62)
-			fill_light.light_energy = 0.95
-			fill_light.omni_range = 6.2
+			headlamp.spot_range = 48.0
+			_lamp_base_color = Color(0.92, 0.97, 1.0)
+			_lamp_base_energy = 15.0
 			_lamp_base_lens = 7.0
-			_lamp_lens_mat.emission_energy_multiplier = _lamp_base_lens
-	_lamp_base_cone = 0.20 if submerged else 0.095
+			_lamp_base_cone = 0.12 * cone_mul
+			beam_cone.scale = Vector3(1.0, 0.95, 1.0)
+			fill_light.light_color = Color(0.90, 0.96, 1.0)
+			fill_light.light_energy = 0.44
+			fill_light.omni_range = 4.6
+		4: # Level 4: High-power exploration beam
+			headlamp.visible = true
+			headlamp.spot_angle = 42.0
+			headlamp.spot_range = 60.0
+			_lamp_base_color = Color(0.96, 0.99, 1.0)
+			_lamp_base_energy = 24.0
+			_lamp_base_lens = 9.0
+			_lamp_base_cone = 0.16 * cone_mul
+			beam_cone.scale = Vector3(1.22, 1.0, 1.22)
+			fill_light.light_color = Color(0.94, 0.98, 1.0)
+			fill_light.light_energy = 0.65
+			fill_light.omni_range = 5.6
+		5: # Level 5: Massive floodlight (drains energy fast!)
+			headlamp.visible = true
+			headlamp.spot_angle = 68.0
+			headlamp.spot_range = 52.0
+			_lamp_base_color = Color(1.0, 0.98, 0.94)
+			_lamp_base_energy = 32.0
+			_lamp_base_lens = 11.0
+			_lamp_base_cone = 0.20 * cone_mul
+			beam_cone.scale = Vector3(1.85, 0.90, 1.85)
+			fill_light.light_color = Color(1.0, 0.97, 0.92)
+			fill_light.light_energy = 1.05
+			fill_light.omni_range = 7.4
+	headlamp.light_color = _lamp_base_color
+	headlamp.light_energy = _lamp_base_energy
+	_lamp_lens_mat.albedo_color = _lamp_base_color
+	_lamp_lens_mat.emission = _lamp_base_color
+	_lamp_lens_mat.emission_energy_multiplier = _lamp_base_lens
+	beam_cone.visible = (lvl > 0) and not _is_fp
 	if beam_cone.visible:
 		var cm := beam_cone.material_override as ShaderMaterial
+		cm.set_shader_parameter("cone_color", _lamp_base_color)
 		cm.set_shader_parameter("intensity", _lamp_base_cone)
 
 
@@ -434,7 +509,7 @@ func update_headlamp_stress(delta: float, depth_m: float, submerged: bool) -> bo
 	_flicker_t += delta
 	# Steady above -16m; ramps smoothly up to dramatic failing flickers at -48m+
 	var stress := clampf((depth_m - 16.0) / 32.0, 0.0, 1.0) if submerged else 0.0
-	var base_cone := 0.20 if submerged else 0.095
+	var base_cone := _lamp_base_cone
 
 	if stress <= 0.01:
 		_flicker_dip = lerpf(_flicker_dip, 1.0, clampf(delta * 10.0, 0.0, 1.0))
@@ -459,7 +534,7 @@ func update_headlamp_stress(delta: float, depth_m: float, submerged: bool) -> bo
 	headlamp.light_energy = _lamp_base_energy * _flicker_dip
 	# Slight warm shift during voltage dips (like a dying halogen/LED driver)
 	var dip_amt := clampf(1.0 - _flicker_dip, 0.0, 1.0)
-	headlamp.light_color = Color(0.96, 0.99, 1.0).lerp(Color(1.0, 0.80, 0.58), dip_amt * 0.55)
+	headlamp.light_color = _lamp_base_color.lerp(Color(1.0, 0.80, 0.58), dip_amt * 0.45)
 	_lamp_lens_mat.emission_energy_multiplier = maxf(_lamp_base_lens * _flicker_dip, 0.2)
 	if beam_cone.visible:
 		var cm := beam_cone.material_override as ShaderMaterial

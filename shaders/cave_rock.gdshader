@@ -152,7 +152,7 @@ void fragment() {
 		float ice_mask = clamp(ice_patch * (0.45 + upper_ice), 0.0, 1.0);
 		vec3 ice_col = mix(vec3(0.46, 0.70, 0.90), vec3(0.74, 0.90, 1.0), n_med);
 		albedo = mix(albedo, ice_col, ice_mask * 0.58);
-		rough = mix(rough, 0.07, ice_mask * 0.92);
+		rough = mix(rough, 0.28, ice_mask * 0.85);
 	}
 
 	// Sandy / mineral silt accumulation on flat submerged floors
@@ -175,12 +175,12 @@ void fragment() {
 	float depth_t = smoothstep(0.0, 34.0, depth);
 	albedo = mix(albedo, albedo * vec3(0.76, 0.90, 1.05), depth_t * 0.45);
 
-	// Wetness darkening & glossy water-film roughness near & below waterline
+	// Wetness darkening — natural damp matte stone underwater (much less shiny/reflective!)
 	float wet = 1.0 - smoothstep(water_level - 0.1, water_level + 1.5, wp.y);
-	float damp = max(wet, 0.25 * (1.0 - cenote_mask) * smoothstep(0.45, 0.8, n_macro));
-	albedo *= mix(1.0, 0.50, wet);
-	rough = mix(rough, 0.16 + n_med * 0.14, damp * 0.84);
-	float specular_amt = mix(0.48, 0.82, wet);
+	float damp = max(wet, 0.20 * (1.0 - cenote_mask) * smoothstep(0.45, 0.8, n_macro));
+	albedo *= mix(1.0, 0.56, wet);
+	rough = mix(rough, 0.58 + n_med * 0.18, damp * 0.84);
+	float specular_amt = mix(0.32, 0.22, wet);
 
 	// World-space perturbed normal (crisp multi-scale wet karst detail under headlamp!)
 	vec3 world_n_macro = unpack_normal_triplanar(normal_tex, wp * triplanar_scale, w, wn);
@@ -198,15 +198,15 @@ void fragment() {
 		float veins = smoothstep(0.86, 0.98, 1.0 - vein_field) * bio_mask;
 		vec3 vein_tint = mix(vec3(0.24, 0.68, 0.68), vec3(0.32, 0.46, 0.78), n_macro);
 		albedo = mix(albedo, vein_tint, veins * 0.48);
-		rough = mix(rough, 0.08, veins * 0.90);
-		metallic_glint = max(metallic_glint, veins * 0.82);
+		rough = mix(rough, 0.34, veins * 0.80);
+		metallic_glint = max(metallic_glint, veins * 0.32);
 	}
 
 	if (crystal_mask > 0.01) {
 		float spk = smoothstep(0.70, 0.92, noise3(wp * 5.2)) * crystal_mask;
-		albedo = mix(albedo, vec3(0.76, 0.60, 0.92), spk * 0.62);
-		rough = mix(rough, 0.06, spk * 0.92);
-		metallic_glint = max(metallic_glint, spk * 0.88);
+		albedo = mix(albedo, vec3(0.76, 0.60, 0.92), spk * 0.52);
+		rough = mix(rough, 0.24, spk * 0.85);
+		metallic_glint = max(metallic_glint, spk * 0.45);
 	}
 
 	// Global acoustic sonar ping sweep
