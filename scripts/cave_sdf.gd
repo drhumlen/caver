@@ -44,6 +44,7 @@ var air_bell_world: Vector3 = AIR_BELL_CENTER
 var entrance_mid: Vector3 = Vector3(-9.8, 7.2, 16.0)
 var entrance_mouth: Vector3 = Vector3(0.0, 13.0, 22.8)
 var entrance_flare: Vector3 = Vector3(-0.6, 11.4, 21.8)
+var entrance_pts: Array[Vector3] = []
 var survivor_pos: Vector3 = Vector3(-26.8, -51.4, -59.2)
 var flare_positions: Array[Vector3] = []
 var vast_caverns: Array[Dictionary] = [] # [{name, center, radii}] colossal flooded deep cathedrals!
@@ -231,26 +232,27 @@ func _build_layout() -> void:
 	_add_chamber(Vector3(0.0, 22.0, 32.0), Vector3(19.5, 14.5, 10.5), 3.2)
 	# Break clearing cleanly out through the sky roof (north edge squarely behind Z=21.5)
 	_add_tunnel(Vector3(0.0, 15.0, 33.5), Vector3(0.0, 36.0, 34.5), 12.2, 16.0, 3.0)
-	# Solid gentle outside ground shelf around Y=10.2 meeting the tunnel lip seamlessly (zero drop!)
-	_add_solid_ellipsoid(Vector3(0.0, 7.6, 29.8), Vector3(18.5, 2.8, 10.5), 1.4)
+	# Solid gentle outside ground shelf meeting the tunnel mouth at Z=22.2 without choking the spiral behind it!
+	_add_solid_ellipsoid(Vector3(0.0, 7.6, 30.8), Vector3(18.5, 2.8, 8.6), 1.4)
 
-	# Tight, claustrophobic, steepish spiraling slope — direction & tightness vary per seed!
+	# Tight, claustrophobic, steepish spiraling slope — direction varies per seed, GUARANTEED passable!
 	var s := spiral_sign
-	var sw := _layout_rng.randf_range(0.88, 1.16)
-	var sr := _layout_rng.randf_range(0.98, 1.14)
+	var sw := _layout_rng.randf_range(0.92, 1.12)
+	var sr := _layout_rng.randf_range(1.00, 1.12)
+	entrance_pts = [
+		Vector3(0.0, 12.6, 23.0),
+		Vector3(2.6 * s * sw, 11.5, 21.4),
+		Vector3(6.2 * s * sw, 10.3, 20.6),
+		Vector3(9.6 * s * sw, 8.9, 19.0),
+		Vector3(11.2 * s * sw, 7.4, 16.0),
+		Vector3(9.8 * s * sw, 5.9, 12.8),
+		Vector3(6.8 * s * sw, 4.7, 10.6),
+		Vector3(3.6 * s * sw, 3.8, 10.4),
+	]
 	_add_chain(
-		[
-			Vector3(0.0, 12.6, 23.0),
-			Vector3(2.6 * s * sw, 11.5, 21.4),
-			Vector3(6.2 * s * sw, 10.3, 20.6),
-			Vector3(9.6 * s * sw, 8.9, 19.0),
-			Vector3(11.2 * s * sw, 7.4, 16.0),
-			Vector3(9.8 * s * sw, 5.9, 12.8),
-			Vector3(6.8 * s * sw, 4.7, 10.6),
-			Vector3(3.6 * s * sw, 3.8, 10.4),
-		],
-		[2.70 * sr, 2.45 * sr, 2.38 * sr, 2.35 * sr, 2.38 * sr, 2.42 * sr, 2.50 * sr, 2.65 * sr],
-		1.45
+		entrance_pts,
+		[3.15 * sr, 2.95 * sr, 2.85 * sr, 2.85 * sr, 2.85 * sr, 2.90 * sr, 3.00 * sr, 3.15 * sr],
+		1.55
 	)
 	entrance_mouth = Vector3(0.0, 13.0, 22.8)
 	entrance_mid = Vector3(9.8 * s * sw, 7.2, 16.0)
@@ -778,11 +780,17 @@ func evaluate(p: Vector3) -> float:
 	var strata := sin(p.y * 1.25 + n1 * 1.8) * 0.14
 	var rock_disp := n1 * 0.95 + n2 * 0.36 + strata
 
-	# Keep the outside spawn clearing, cenote ledge & crystal island tops gently flatter
+	# Keep the outside spawn clearing, cenote ledge, crystal island & spiral entrance reliably open!
 	var outside_flat := clampf(1.0 - Vector2(p.x, p.z - 28.0).length() / 11.0, 0.0, 1.0)
 	var spawn_flat := clampf(1.0 - Vector2(p.x, p.z - 10.2).length() / 5.5, 0.0, 1.0)
 	var island_flat := clampf(1.0 - Vector2(p.x - crystal_world.x, p.z - crystal_world.z).length() / 4.2, 0.0, 1.0)
-	var flatten := maxf(outside_flat, maxf(spawn_flat, island_flat)) * 0.72
+	var spiral_smooth := 0.0
+	if p.y > 1.0 and p.y < 16.5 and p.z > 7.5 and p.z < 26.5:
+		for ep in entrance_pts:
+			var ed := p.distance_to(ep)
+			if ed < 4.5:
+				spiral_smooth = maxf(spiral_smooth, clampf(1.0 - ed / 4.5, 0.0, 1.0))
+	var flatten := maxf(maxf(outside_flat, maxf(spawn_flat, island_flat)) * 0.72, spiral_smooth * 0.62)
 	d += rock_disp * (1.0 - flatten)
 
 	return d
