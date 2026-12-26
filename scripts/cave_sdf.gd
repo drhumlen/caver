@@ -48,6 +48,7 @@ var entrance_pts: Array[Vector3] = []
 var survivor_pos: Vector3 = Vector3(-26.8, -51.4, -59.2)
 var flare_positions: Array[Vector3] = []
 var vast_caverns: Array[Dictionary] = [] # [{name, center, radii}] colossal flooded deep cathedrals!
+var dry_caverns: Array[Dictionary] = []  # [{name, center, radii}] over-water dry caving rooms!
 var extra_branch_count: int = 0
 
 # Primitive carving records (negative space)
@@ -291,6 +292,58 @@ func _build_layout() -> void:
 	_add_chamber(echo_mid_dry, Vector3(6.2, 4.6, 5.8), 2.6)
 	# Connect Echoing Arch smoothly to the seed-transformed Crystal Cathedral!
 	_add_tunnel(echo_end_dry, crystal_world + Vector3(0.0, 2.0, 0.0), 3.4, 4.2, 2.5)
+
+	# === 2b. OVER-WATER CAVING SEQUENCE (Dry Room -> Sump -> Dry Room -> Sump -> Deep Plunge!) ===
+	dry_caverns.clear()
+	# Flooded Sump 1: dips underwater from ECHOING ARCH across to MOSSY TERRACE
+	_add_chain(
+		[
+			to_world_dry(Vector3(28.0, 4.6, -3.6)),
+			to_world_dry(Vector3(32.5, 1.4, -2.4)),
+			to_world_dry(Vector3(36.8, -3.0, -0.2)),
+			to_world_dry(Vector3(41.2, -3.2, 2.2)),
+			to_world_dry(Vector3(45.2, 1.6, 4.0)),
+		],
+		[3.1, 2.75, 2.70, 2.75, 3.2],
+		1.8
+	)
+	# Dry Room 2: "MOSSY TERRACE" — wide dry chamber with flat ledge & rock pillar
+	var terrace_c := to_world_dry(Vector3(51.2, 5.4, 5.4))
+	var terrace_r := Vector3(9.4, 7.6, 8.8)
+	_add_chamber(terrace_c, terrace_r, 3.0)
+	_add_solid_ellipsoid(to_world_dry(Vector3(51.8, -0.6, 5.6)), Vector3(8.4, 2.1, 7.8), 1.6)
+	_add_pillar(to_world_dry(Vector3(54.2, -2.0, 7.8)), to_world_dry(Vector3(53.6, 13.5, 7.2)), 1.35, 1.5)
+	dry_caverns.append({"name": "MOSSY TERRACE", "center": terrace_c, "radii": terrace_r})
+
+	# Flooded Sump 2: short underwater crossing looping north to THE OVERLOOK
+	_add_chain(
+		[
+			to_world_dry(Vector3(52.4, 2.2, -1.5)),
+			to_world_dry(Vector3(54.2, -1.8, -6.5)),
+			to_world_dry(Vector3(53.2, -3.6, -11.6)),
+			to_world_dry(Vector3(50.6, -2.4, -16.8)),
+			to_world_dry(Vector3(47.8, 2.0, -21.2)),
+		],
+		[3.1, 2.75, 2.70, 2.75, 3.2],
+		1.8
+	)
+	# Dry Room 3: "THE OVERLOOK" — dramatic dry ledge overlooking the plunge into the deep flooded abyss!
+	var overlook_c := to_world_dry(Vector3(44.8, 6.2, -27.5))
+	var overlook_r := Vector3(10.8, 9.2, 9.6)
+	_add_chamber(overlook_c, overlook_r, 3.2)
+	_add_solid_ellipsoid(to_world_dry(Vector3(46.2, -0.4, -24.2)), Vector3(6.8, 2.1, 5.4), 1.6)
+	dry_caverns.append({"name": "THE OVERLOOK", "center": overlook_c, "radii": overlook_r})
+	# Dramatic flooded plunge shaft dropping from THE OVERLOOK straight down into the deep maze!
+	_add_chain(
+		[
+			to_world_dry(Vector3(43.2, -1.2, -31.0)),
+			to_world_dry(Vector3(40.5, -7.8, -28.0)),
+			to_world_dry(Vector3(38.0, -13.5, -21.0)),
+			vault_world,
+		],
+		[4.2, 3.3, 3.1, 4.0],
+		2.2
+	)
 
 	# === 3. AIR POCKET BELL ("The Breathing Dome") ===
 	_add_chamber_w(Vector3(-8.0, 2.0, -22.0), Vector3(6.6, 5.6, 6.2), 2.8)
@@ -672,6 +725,8 @@ func _build_layout() -> void:
 	]
 	for vc in vast_caverns:
 		zones.append({"name": vc["name"], "pos": vc["center"], "radius": maxf(vc["radii"].x, vc["radii"].z) * 1.05})
+	for dc in dry_caverns:
+		zones.append({"name": dc["name"], "pos": dc["center"], "radius": maxf(dc["radii"].x, dc["radii"].z) * 1.05})
 
 
 func is_underwater(p: Vector3) -> bool:

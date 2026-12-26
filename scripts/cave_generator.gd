@@ -371,6 +371,14 @@ func _build_speleothems(seed_val: int) -> void:
 			"up": true,
 			"down": true,
 		})
+	for dc in sdf.dry_caverns:
+		anchor_zones.append({
+			"c": dc["center"],
+			"r": dc["radii"].x * 0.72,
+			"n": 24,
+			"up": true,
+			"down": true,
+		})
 
 	var container := Node3D.new()
 	container.name = "Speleothems"
@@ -590,6 +598,8 @@ func _build_cave_vegetation(seed_val: int) -> void:
 			{"c": sdf.air_bell_world, "r": 4.8, "n": int(round(10.0 * dry_mult))},       # Breathing Dome
 			{"c": sdf.crystal_world + Vector3(0.0, 3.0, 0.0), "r": 3.5, "n": int(round(8.0 * dry_mult))}, # Crystal Island
 		]
+		for dc in sdf.dry_caverns:
+			dry_zones.append({"c": dc["center"], "r": dc["radii"].x * 0.65, "n": int(round(16.0 * dry_mult))})
 		for z in dry_zones:
 			var c: Vector3 = z["c"]
 			var rad: float = z["r"]
@@ -977,6 +987,8 @@ func _build_cave_fireflies(seed_val: int) -> void:
 		{"c": sdf.to_world_dry(Vector3(22.0, 5.5, -5.0)), "r": 5.8, "n": 4}, # Echoing Arch dry gallery
 		{"c": sdf.crystal_world + Vector3(0.0, 5.8, 0.0), "r": 6.5, "n": 4}, # Crystal Cathedral air dome
 	]
+	for dc in sdf.dry_caverns:
+		spots.append({"c": dc["center"] + Vector3(0.0, 0.5, 0.0), "r": dc["radii"].x * 0.55, "n": 5})
 
 	var container := Node3D.new()
 	container.name = "CaveFireflies"
