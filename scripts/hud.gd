@@ -478,7 +478,65 @@ func _draw_dive_hud() -> void:
 		_hud_layer.draw_rect(Rect2(bx, by, bw, 3.0), Color(1.0, 1.0, 1.0, 0.12))
 		_hud_layer.draw_rect(Rect2(bx, by, bw * ox_pct, 3.0), ox_col)
 
-	# 5. Bottom-Right: tiny, delicate right-aligned action legend + headlamp battery meter
+	# 5. Bottom-Center: modern minimalist 4-slot glowstick hotbar (Minecraft-inspired, dive-HUD styled!)
+	var g_idx: int = int(_state.get("glow_color_idx", 1))
+	var g_counts_raw = _state.get("glow_counts", [3, 8, 14, 28])
+	var slot_sz := 44.0
+	var slot_gap := 7.0
+	var total_hb_w := slot_sz * 4.0 + slot_gap * 3.0
+	var hb_x := cx - total_hb_w * 0.5
+	var hb_y := (s.y - pad - 42.0 - slot_sz) if is_sub else (s.y - pad - slot_sz)
+	var active_name: String = _state.get("glow_color_name", "CYAN")
+	var active_col: Color = _state.get("glow_color", C_CYAN)
+	var name_txt := "%s  ·  L1 / R1" % active_name
+	_t(Vector2(cx - _w(name_txt, 9) * 0.5, hb_y - 6.0), name_txt, 9, Color(active_col.r, active_col.g, active_col.b, 0.85))
+	for si in range(4):
+		var cfg: Dictionary = DiverPlayer.GLOW_TYPES[si]
+		var scol: Color = cfg["col"]
+		var scnt: int = int(g_counts_raw[si]) if si < g_counts_raw.size() else 0
+		var stag: String = cfg["tag"]
+		var sel := si == g_idx
+		var empty := scnt <= 0
+		var rx := hb_x + float(si) * (slot_sz + slot_gap)
+		var rect := Rect2(rx, hb_y, slot_sz, slot_sz)
+		# Dark flat glass square
+		var bg_a := 0.34 if empty else (0.82 if sel else 0.62)
+		_hud_layer.draw_rect(rect, Color(0.015, 0.035, 0.052, bg_a))
+		if sel and not empty:
+			_hud_layer.draw_rect(rect, Color(scol.r, scol.g, scol.b, 0.10))
+			_hud_layer.draw_rect(Rect2(rx, hb_y, slot_sz, 2.0), Color(scol.r, scol.g, scol.b, 0.95))
+		var b_col := (Color(scol.r, scol.g, scol.b, 0.92) if sel else Color(1.0, 1.0, 1.0, 0.16)) if not empty else Color(1.0, 1.0, 1.0, 0.07)
+		_hud_layer.draw_rect(rect, b_col, false, 1.5 if sel else 1.0)
+		# Diagonal vector glowstick icon scaled proportionally to its actual physical size!
+		var icon_lens := [23.0, 18.0, 14.0, 9.5]
+		var icon_ws := [5.4, 4.2, 3.3, 2.5]
+		var icon_len: float = float(icon_lens[si])
+		var icon_w: float = float(icon_ws[si])
+		var ic := Vector2(rx + slot_sz * 0.5, hb_y + slot_sz * 0.46)
+		var dvec := Vector2(0.76, -0.65)
+		var p_a: Vector2 = ic - dvec * (icon_len * 0.5)
+		var p_b: Vector2 = ic + dvec * (icon_len * 0.5)
+		var ia := 0.18 if empty else (1.0 if sel else 0.72)
+		# Subtle soft halo behind luminous Blue/Cyan sticks
+		if si <= 1 and not empty:
+			_hud_layer.draw_line(p_a, p_b, Color(scol.r, scol.g, scol.b, 0.24 if si == 0 else 0.14), icon_w + 5.0, true)
+		_hud_layer.draw_line(p_a, p_b, Color(scol.r, scol.g, scol.b, ia), icon_w, true)
+		if si == 0 and not empty:
+			# Crisp icy-white core shimmer for the Blue XL super flare
+			_hud_layer.draw_line(p_a, p_b, Color(0.95, 0.98, 1.0, 0.78), icon_w * 0.40, true)
+		# Tiny dark end-caps
+		_hud_layer.draw_circle(p_a, icon_w * 0.48, Color(0.08, 0.10, 0.12, ia))
+		_hud_layer.draw_circle(p_b, icon_w * 0.48, Color(0.08, 0.10, 0.12, ia))
+		# Diagonal out-of-stock hairline slash
+		if empty:
+			_hud_layer.draw_line(Vector2(rx + 8.0, hb_y + slot_sz - 8.0), Vector2(rx + slot_sz - 8.0, hb_y + 8.0), Color(0.9, 0.35, 0.32, 0.38), 1.0)
+		# Size tag top-left & count badge bottom-right
+		_t(Vector2(rx + 4.0, hb_y + 10.0), stag, 8, Color(C_MUTED.r, C_MUTED.g, C_MUTED.b, 0.28 if empty else (0.85 if sel else 0.56)))
+		var cnt_s := str(scnt)
+		var cw := _w(cnt_s, 10)
+		_t(Vector2(rx + slot_sz - cw - 4.0, hb_y + slot_sz - 4.0), cnt_s, 10, Color(0.9, 0.36, 0.34, 0.55) if empty else (C_IVORY if sel else Color(C_IVORY.r, C_IVORY.g, C_IVORY.b, 0.74)))
+
+	# 6. Bottom-Right: tiny, delicate right-aligned action legend + headlamp battery meter
 	var lvl: int = _state.get("lamp_level", 3)
 	var bat: float = clampf(_state.get("headlamp_energy", 1.0), 0.0, 1.0)
 	var lamp_on_st: bool = _state.get("lamp_on", true) and bat > 0.0
@@ -486,11 +544,8 @@ func _draw_dive_hud() -> void:
 	var lamp_lbl := ("%s · %d%%" % [lvl_tags[lvl], int(round(bat * 100.0))]) if lamp_on_st else ("NO POWER" if bat <= 0.0 else "OFF · %d%%" % int(round(bat * 100.0)))
 	var lamp_col := (Color(1.0, 0.28, 0.22) if lvl == 1 else (C_AMBER if bat < 0.25 else C_CYAN)) if lamp_on_st else (C_CORAL if bat <= 0.0 else C_MUTED)
 	var cam_val := "1ST PERSON" if _state.get("is_fp", false) else ("%.1fM" % _state.get("cam_dist", 3.85))
-	var g_tag: String = _state.get("glow_color_tag", "L")
-	var g_cnt: int = _state["glowsticks"]
 	var micro_rows := [
-		{"col": _state["glow_color"], "val": "%d %s · %s" % [g_cnt, _state["glow_color_name"], g_tag], "key": "G · □"},
-		{"col": _state["glow_color"], "val": "COLOR", "key": "L1/R1 · C"},
+		{"col": active_col, "val": "DROP FLARE", "key": "G · □"},
 		{"col": lamp_col, "val": lamp_lbl, "key": "←→ · F/△"},
 		{"col": Color(1.0, 0.28, 0.22), "val": "RED MODE", "key": "○"},
 		{"col": C_MINT if _state["sonar_ready"] else C_MUTED, "val": "SONAR" if _state["sonar_ready"] else "···", "key": "V · R3"},
@@ -520,12 +575,12 @@ func _draw_dive_hud() -> void:
 	var elev: float = _state.get("elevation", -depth)
 	_draw_depth_o_meter(s, pad, elev, depth, _state.get("max_depth", 0.0))
 
-	# 7. Sonar ping distance readout (flat line above O2 bar)
+	# 7. Sonar ping distance readout (flat line above glowstick hotbar)
 	if _state["sonar_hint"] and not mission.is_empty():
 		var s_txt := "SONAR  ·  MISSING DIVER  %.0fM" % m_dist if m_phase == 0 else "SONAR  ·  OUTSIDE EXIT  %.0fM" % m_dist
 		var s_col := C_CORAL if m_phase == 0 else C_MINT
 		var sw := _w(s_txt, 11)
-		_t(Vector2(cx - sw * 0.5, s.y - pad - 48.0), s_txt, 11, s_col)
+		_t(Vector2(cx - sw * 0.5, hb_y - 26.0), s_txt, 11, s_col)
 
 	# 8. Interact prompt (minimal bracketed flat callout under reticle)
 	if _state["can_interact"]:

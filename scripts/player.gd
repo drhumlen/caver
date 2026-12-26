@@ -37,12 +37,12 @@ var _prev_lamp_level: int = 3 # Remembered white/flood level for Circle quick-re
 var lamp_on: bool = true
 var max_depth_reached: float = 0.0
 var beam_mode: int = 1 # Kept for compatibility (0=Off, >0=active)
-# Distinct torch/glowstick tiers: rare ultra-bright Blue XL flares down to plentiful tiny Pink trail markers!
+# Distinct torch/glowstick tiers: rare ultra-bright shimmering Blue-White XL flares down to near-hovering Pink S trail markers!
 const GLOW_TYPES := [
-	{"name": "BLUE", "tag": "XL", "col": Color(0.22, 0.54, 1.0), "max": 3, "radius": 0.058, "length": 0.44, "energy": 16.5, "range": 36.0, "emit": 9.0, "regen": 0.0},
-	{"name": "CYAN", "tag": "L", "col": Color(0.14, 1.0, 0.80), "max": 8, "radius": 0.044, "length": 0.34, "energy": 8.6, "range": 22.0, "emit": 6.8, "regen": 12.0},
-	{"name": "AMBER", "tag": "M", "col": Color(1.0, 0.62, 0.16), "max": 14, "radius": 0.034, "length": 0.25, "energy": 4.8, "range": 13.5, "emit": 5.0, "regen": 7.5},
-	{"name": "PINK", "tag": "S", "col": Color(1.0, 0.32, 0.72), "max": 28, "radius": 0.023, "length": 0.16, "energy": 2.0, "range": 6.2, "emit": 3.8, "regen": 3.2},
+	{"name": "BLUE", "tag": "XL", "col": Color(0.62, 0.82, 1.0), "max": 3, "radius": 0.058, "length": 0.44, "energy": 22.5, "range": 44.0, "emit": 13.5, "regen": 0.0, "shimmer": 0.24, "w_grav": 0.22, "w_damp": 2.3, "hover": false},
+	{"name": "CYAN", "tag": "L", "col": Color(0.14, 1.0, 0.80), "max": 8, "radius": 0.044, "length": 0.34, "energy": 8.6, "range": 22.0, "emit": 6.8, "regen": 12.0, "shimmer": 0.07, "w_grav": 0.16, "w_damp": 2.6, "hover": false},
+	{"name": "AMBER", "tag": "M", "col": Color(1.0, 0.62, 0.16), "max": 14, "radius": 0.034, "length": 0.25, "energy": 4.8, "range": 13.5, "emit": 5.0, "regen": 7.5, "shimmer": 0.06, "w_grav": 0.12, "w_damp": 3.0, "hover": false},
+	{"name": "PINK", "tag": "S", "col": Color(1.0, 0.34, 0.72), "max": 28, "radius": 0.023, "length": 0.16, "energy": 2.1, "range": 6.5, "emit": 4.0, "regen": 3.2, "shimmer": 0.05, "w_grav": 0.012, "w_damp": 5.4, "hover": true},
 ]
 var glow_counts: Array[int] = [3, 8, 14, 28]
 var _glow_regen_timers: Array[float] = [0.0, 0.0, 0.0, 0.0]
@@ -50,10 +50,10 @@ var active_glow_color_idx: int = 1 # Start on bright Cyan; L1/R1 flips to Blue X
 var invert_controller_y: bool = true
 
 var glow_colors: Array[Color] = [
-	Color(0.22, 0.54, 1.0), # Blue XL
+	Color(0.62, 0.82, 1.0), # Blue-White XL
 	Color(0.14, 1.0, 0.80), # Cyan L
 	Color(1.0, 0.62, 0.16), # Amber M
-	Color(1.0, 0.32, 0.72), # Pink S
+	Color(1.0, 0.34, 0.72), # Pink S
 ]
 var glow_color_names: Array[String] = ["BLUE", "CYAN", "AMBER", "PINK"]
 
@@ -453,7 +453,15 @@ func _step_lamp_level(dir: int) -> void:
 
 
 func _cycle_glow_color(dir: int) -> void:
-	active_glow_color_idx = (active_glow_color_idx + dir + GLOW_TYPES.size()) % GLOW_TYPES.size()
+	var n := GLOW_TYPES.size()
+	var step := 1 if dir >= 0 else -1
+	for k in range(1, n + 1):
+		var cand := (active_glow_color_idx + step * k + n * 4) % n
+		if glow_counts[cand] > 0:
+			active_glow_color_idx = cand
+			glowsticks_left = glow_counts[cand]
+			return
+	# All tiers are currently depleted; keep current slot
 	glowsticks_left = glow_counts[active_glow_color_idx]
 
 
@@ -518,9 +526,16 @@ func _throw_glowstick() -> void:
 		float(cfg["length"]),
 		float(cfg["energy"]),
 		float(cfg["range"]),
-		float(cfg["emit"])
+		float(cfg["emit"]),
+		float(cfg["shimmer"]),
+		float(cfg["w_grav"]),
+		float(cfg["w_damp"]),
+		bool(cfg["hover"])
 	)
 	get_parent().add_child(gs)
+	# Auto-cycle seamlessly to the next in-stock glowstick when this tier empties!
+	if glow_counts[idx] <= 0:
+		_cycle_glow_color(1)
 	tool_event.emit("glowstick")
 
 
@@ -553,6 +568,9 @@ func _physics_process(delta: float) -> void:
 			if _glow_regen_timers[gi] >= interval:
 				_glow_regen_timers[gi] = 0.0
 				glow_counts[gi] += 1
+				# Auto-select newly available stock if current slot was empty
+				if glow_counts[active_glow_color_idx] <= 0:
+					active_glow_color_idx = gi
 	glowsticks_left = glow_counts[active_glow_color_idx]
 
 	# Headlamp energy resource drain (1=red very slow -> 5=flood fast); recharges at surface air!

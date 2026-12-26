@@ -1,11 +1,18 @@
 class_name Glowstick
 extends RigidBody3D
 ## Throwable waterproof cave-diving torch / chemlight with per-tier size,
-## luminosity, range, buoyancy drag, and local illumination.
+## luminosity, shimmer, buoyancy/sink rate, and local illumination.
 
 var glow_color: Color = Color(0.14, 1.0, 0.80)
 var base_energy: float = 8.0
+var base_emit: float = 6.5
+var shimmer_amp: float = 0.06
+var water_gravity: float = 0.16
+var water_damp: float = 2.6
+var water_ang_damp: float = 2.2
+var hover_drift: bool = false
 var _light: OmniLight3D
+var _body_mat: StandardMaterial3D
 var _age: float = 0.0
 var _phase: float = 0.0
 
@@ -18,11 +25,21 @@ static func create(
 	stick_length: float = 0.30,
 	light_energy: float = 8.0,
 	light_range: float = 20.0,
-	emission_mult: float = 6.2
+	emission_mult: float = 6.2,
+	p_shimmer_amp: float = 0.06,
+	p_water_gravity: float = 0.16,
+	p_water_damp: float = 2.6,
+	p_hover_drift: bool = false
 ) -> Glowstick:
 	var gs := Glowstick.new()
 	gs.glow_color = color
 	gs.base_energy = light_energy
+	gs.base_emit = emission_mult
+	gs.shimmer_amp = p_shimmer_amp
+	gs.water_gravity = p_water_gravity
+	gs.water_damp = p_water_damp
+	gs.water_ang_damp = 4.2 if p_hover_drift else 2.2
+	gs.hover_drift = p_hover_drift
 	gs.position = pos
 	# Heavier feel for huge XL blue flares, feather-light tiny pink trail breadcrumbs
 	gs.mass = clampf(0.14 + stick_length * 0.52, 0.16, 0.42)
@@ -57,6 +74,7 @@ static func create(
 	mat.emission_energy_multiplier = emission_mult
 	mat.roughness = 0.18
 	mesh.material_override = mat
+	gs._body_mat = mat
 	gs.add_child(mesh)
 
 	# Molded dark end-caps scaled to the torch diameter
@@ -81,7 +99,7 @@ static func create(
 	l.light_color = color
 	l.light_energy = light_energy
 	l.omni_range = light_range
-	l.omni_attenuation = 1.12 if light_energy >= 11.0 else 1.25
+	l.omni_attenuation = 1.06 if light_energy >= 18.0 else (1.12 if light_energy >= 11.0 else 1.25)
 	l.shadow_enabled = false
 	gs.add_child(l)
 	gs._light = l
@@ -93,13 +111,23 @@ static func create(
 
 func _physics_process(delta: float) -> void:
 	_age += delta
+	# High-energy flares (like Blue XL) shimmer briskly with white-hot flashes
+	var wave := sin(_age * 3.8 + _phase)
+	if shimmer_amp > 0.10:
+		wave = 0.6 * sin(_age * 9.5 + _phase) * cos(_age * 14.7 + _phase * 0.7) + 0.4 * sin(_age * 21.3 + _phase)
+	var mul := 1.0 + shimmer_amp * wave
 	if _light:
-		_light.light_energy = base_energy * (0.96 + 0.06 * sin(_age * 3.8 + _phase))
-	# Underwater viscous drag & gentle sinking buoyancy; crisp tumble & settle in dry cave
+		_light.light_energy = base_energy * mul
+	if _body_mat:
+		_body_mat.emission_energy_multiplier = base_emit * mul
+
+	# Per-tier buoyancy: pink/rose breadcrumbs hang nearly motionless in water!
 	if global_position.y < CaveSDF.WATER_LEVEL:
-		gravity_scale = 0.16
-		linear_damp = 2.6
-		angular_damp = 2.2
+		gravity_scale = water_gravity
+		linear_damp = water_damp
+		angular_damp = water_ang_damp
+		if hover_drift:
+			apply_central_force(Vector3(0.0, sin(_age * 1.4 + _phase) * 0.015, 0.0))
 	else:
 		gravity_scale = 0.95
 		linear_damp = 0.45
